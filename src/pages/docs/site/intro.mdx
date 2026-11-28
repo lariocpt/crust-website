@@ -1,51 +1,116 @@
 ---
 layout: ../../../layouts/DocsLayout.astro
 title: "@crust/site — intro"
-description: What @crust/site is — the crust site generator as a plain npm package under Bun, why it is deliberately not part of the compiled crust binary, and what that means for install and Windows.
+description: The fenced static-site compiler — standalone under Bun, or through native and loaded Crust with strict project-owned engine selection.
 ---
 
-`@crust/site` is the crust site generator: a static-site compiler with a **fenced template API** (interpolated values are escaped and range-tracked; a post-render fence fails the build when a value crosses a script/comment/attribute boundary), strict content validation that never reports a false pass, content-hashed assets, and a publish swap that never corrupts your last good build.
+`@crust/site` is the crust site generator: a static-site compiler with a
+**fenced template API**, strict content validation, content-hashed assets and
+a publish swap that preserves your last good build. Interpolated values are
+escaped and range-tracked; crossing a script, comment or attribute boundary
+fails the render rather than silently accepting unsafe output.
 
-It is a sibling of the crust test stack, not a feature of it: same repo, same release tag, same "no false passes" rule — but a separate package with its own semver and its own runtime contract.
+It remains an independently versioned Bun package and library. Native and
+loaded Crust now offer a `site` adapter; compiled core and compiled mongo
+still carry only a redirect.
 
-## Install and requirements
+## Three ways to run it
 
-- **Bun >= 1.4.** The package is TypeScript source executed by Bun directly (`bunx @crust/site build`); there is no compiled artifact and no transpile step.
-- **Windows is supported for this package** under plain `bun`/`bunx`. The crust *binary* stays linux/darwin-only — see [Windows](#windows) below.
+| Route | Runtime and engine |
+|---|---|
+| Standalone `@crust/site` | Your Bun >= 1.4 and the locally installed package |
+| `crust-bun` / native `crust site` | Your supported Bun and a compatible optional project site peer |
+| `crust-loaded` / loaded `crust site` | Private pinned Bun 1.4.4; compatible project engine first, private fallback only when no project selection exists |
+
+The loaded directory/archive is self-contained; it needs no system Bun or
+Node at execution. Its npm installer has a separate Node/npm/tar installation
+requirement. See [editions and installation](/docs/binary-vs-npm/).
+Choose only one global provider of the `crust` command.
+
+## Pin the authoring dependency
+
+Install a compatible version in the site project, including for editor types:
 
 ```bash
-bun add -d @crust/site     # or: bunx @crust/site build (no install)
-bunx @crust/site build
-bunx @crust/site dev
+bun add -d --exact @crust/site@0.4.2
+bunx --no-install @crust/site build
+bunx --no-install @crust/site dev
 ```
 
-Run it from the directory that holds `site.config.ts`, or pass the config path explicitly: `bunx @crust/site build [configFile]`. Exit codes follow the crust tool convention: **0** ok/help, **1** runtime failure, **2** argument error.
-
-## Why it is not in the crust binary
-
-The crust binary is a compiled Bun executable, and a compiled Bun binary cannot resolve bare npm specifiers from files outside its own bundle — that is a measured constraint of the artifact, not a policy choice (it is the same wall that forces the mongo variant to statically bundle the driver). A site is *made of* exactly those files: your `site.config.ts`, your layouts, and your partials are imported from disk at run time, and the generator itself depends on third-party npm packages (`markdown-it`, `yaml`). No binary variant can carry a builder whose inputs must be imported from the user's project. So the generator ships as a plain npm package run under Bun, and the crust binary carries only a `site` **redirect stub**:
+For native or loaded, use the same config through the adapter:
 
 ```bash
-crust site build
-# site: site building is not part of the crust binary — the generator ships as the @crust/site package, run under Bun. Install it and run: bunx @crust/site build [site.config.ts] (or bunx @crust/site dev for the dev server)
+crust site build ./site.config.ts
+crust site dev ./site.config.ts
 ```
 
-The stub exits **1** — never a silent 0, never `sh`'s 127 — because a tool that exits 0 on failure is worse than a slow one. `crust site --bogus` exits 2 with the usage, like every other crust tool builtin.
+These are alternative routes, not two development servers to start together.
+The default config is `site.config.ts`; pass an explicit path when invoking
+from another directory. Relative content, asset and output paths are resolved
+against that config file, never the caller's cwd.
 
-## Windows
+Exit codes follow the tool convention: **0** success/help, **1** runtime
+failure, **2** argument error. Production builds write output; dev starts a
+long-lived process and must be stopped when finished.
 
-Windows support means **this package under `bun`/`bunx`**. The prebuilt crust binaries stay linux/darwin-only; the `site` builtin in the binary is only a redirect. The package's CI runs its suite on `windows-latest`, and the behaviors that fall out of it ship on every platform: the publish swap has a mandatory copy fallback (locked files → `EPERM`), duplicate-route detection runs a case-insensitive pass on top of the exact one, Windows reserved names (`CON`, `NUL`, `COM1`…) are rejected at route validation everywhere, and the dev-server watcher uses polling as its primary path there.
+## Strict project selection
 
-## The contract
+The adapter canonicalizes the config path and selects the engine from its
+owning project/workspace, including a valid hoisted installation. It does
+**not** select a convenient package from an unrelated caller cwd.
 
-Everything on the public surface follows one contract (`contractVersion: 1`): additive fields and enum widening are minor changes; renames, removals, and narrowing are major; **diagnostic codes are never repurposed**.
+1. A compatible installed project package wins, including over loaded's copy.
+2. A project declaration that is missing, broken or incompatible **fails**.
+   Loaded must not hide that problem by using its private copy.
+3. Loaded's private engine is a fallback only when there is no project selection.
+   Native instead reports how to install the missing optional peer.
+
+The current adapter requires `@crust/site` **^0.4.2**, site adapter version
+**1**, a compatible Bun engine and a valid CLI entry. Repair the selected
+project dependency instead of deleting a declaration to suppress an error.
+
+## One module identity
+
+Import `defineSite`, `html`, `BuildError` and layout types from the same
+project-owned `@crust/site`. Config, layouts and engine must use one canonical
+module instance. The `html` brand is intentionally private; it is not a
+cross-copy `Symbol.for` token. `BuildError` keeps normal `instanceof` behavior.
+An `Html` value produced by another engine copy can therefore be rejected
+even if both packages have the same version.
+
+Other user imports remain project-owned. Loaded's private MongoDB driver is
+injected into the `mongo` builtin, not exposed for arbitrary user imports.
+Neither runtime package selection nor the adapter's narrow runtime bridge
+turns private dependencies into global modules. Browser scripts/styles are
+bundled separately by `Bun.build`; install their dependencies in the project.
+
+## Compiled editions and Windows
+
+Compiled core and mongo embed Bun but cannot reliably resolve external npm
+dependency trees from user code. Their `crust site build` redirect exits
+**1**, never a false success. Choose native, loaded or standalone site for
+actual site builds; there is no third compiled site binary.
+
+**Windows support is for the standalone package under Bun.** Its CI includes
+Windows, including publish-swap copy fallback, case-insensitive route collision
+checks, reserved route names and polling watchers. It does not imply Windows
+support for the full native/loaded Crust process and distribution contracts.
+
+## The public contract
+
+The package public API uses `contractVersion: 1`: additive fields and enum
+widening are minor changes; renames, removals and narrowing are major.
+**Diagnostic codes are never repurposed.** This API contract is distinct from
+the adapter compatibility metadata checked before Crust invokes the CLI.
 
 ## Where to next
 
-- **[Quickstart](/docs/site/quickstart/)** — a complete site in one config file, built end to end.
-- **[Configuration](/docs/site/config/)** — every config key, routing, and the URL ↔ file table.
-- **[Templates](/docs/site/templates/)** — the `html` runtime, the safety model, and the `url()` policy.
-- **[Content](/docs/site/content/)** — frontmatter, markdown features, heading slugs, internal links.
-- **[Diagnostics](/docs/site/diagnostics/)** — severity rules and the codes you'll actually hit.
+- [Quickstart](/docs/site/quickstart/) — a complete config and build.
+- [Configuration](/docs/site/config/) — keys, paths and routing.
+- [Templates](/docs/site/templates/) — escaping, fencing and `url()`.
+- [Content](/docs/site/content/) — frontmatter, markdown and links.
+- [Diagnostics](/docs/site/diagnostics/) — failures and diagnostic codes.
 
-The canonical full reference is **`docs/USAGE.md` inside the package** — after install it sits at `node_modules/@crust/site/docs/USAGE.md`. These pages are a curated mirror; every example on them is type-checked against the package's public types in CI, and where anything here and the package's own reference disagree, the package wins.
+The canonical full reference is `docs/USAGE.md` inside the package, installed
+at `node_modules/@crust/site/docs/USAGE.md`. These pages are a curated mirror;
+their TypeScript examples are checked against the package public types in CI.

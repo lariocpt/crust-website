@@ -6,6 +6,19 @@ description: A complete @crust/site project in one config file and a content dir
 
 A complete site is one config file, a content directory, and (optionally) script/style entrypoints and a public directory. This example is the fixture at `tests/fixtures/docs-example/` in the package's repository — its docs gate type-checks it and its test suite builds it end to end, so it is known to work.
 
+## Install the authoring dependency
+
+```bash
+bun add -d --exact @crust/site@0.4.2
+```
+
+Keep the local pin for editor types and one canonical module identity.
+Standalone Bun runs the local package; **Bun-native** and **loaded** also
+support `crust site build ./site.config.ts` and `crust site dev ./site.config.ts`.
+Compiled core/mongo redirect instead. Loaded's private engine is a fallback
+only when the config project/workspace has no selection: declared missing,
+broken or incompatible packages must fail. See [site selection](/docs/site/intro/).
+
 ## The config
 
 `site.config.ts`, in the project root:
@@ -67,7 +80,7 @@ Relative `.md` links resolve against the page's **route** (not the source path) 
 ## Build
 
 ```bash
-bunx @crust/site build
+bunx --no-install @crust/site build
 ```
 
 ```
@@ -90,7 +103,7 @@ A page with `draft: true` in its frontmatter is **not** in the output — produc
 ## The dev server
 
 ```bash
-bunx @crust/site dev
+bunx --no-install @crust/site dev
 ```
 
 - **Drafts are rendered** in dev, each with a fixed DRAFT banner, and `link.draft`/`link.broken` are warnings there (they really resolve in dev).

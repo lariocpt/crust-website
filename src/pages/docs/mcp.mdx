@@ -54,6 +54,42 @@ MCP host owns. A `mcp` line typed at a crust session refuses with that reason
 instead of sh's misleading `command not found`. `crust mcp --help` prints the
 same contract from the terminal.
 
+## Runtime edition and site commands
+
+The same **16 tools** (seven one-shot, nine lifecycle) are exposed by compiled
+core, mongo, Bun-native and loaded. A tool name is not proof that its runtime
+has an optional peer installed. Compiled site commands redirect; native needs
+a compatible project peer; loaded provides a private site fallback only when
+the config project/workspace has made no selection. Declared missing, broken
+or incompatible project packages fail, never silently fall back.
+
+Managed one-shot children use the active edition's executable; loaded does
+not invoke a system Bun, Node or npm to execute them. Register an absolute
+`crust` path when selecting an edition matters.
+
+There is no new site-specific tool schema. A bounded production build uses
+the existing run-line tool, with an approved output directory:
+
+```json
+{
+  "name": "crust_run_line",
+  "arguments": {
+    "line": "site build /srv/docs/site.config.ts",
+    "cwd": "/srv/docs",
+    "timeout_ms": 120000
+  }
+}
+```
+
+For dev, use `crust_procs_start` with a command invoking the **absolute active
+Crust executable** and `site dev /ABS/project/site.config.ts`. Keep its returned
+id, gate readiness using the existing run-line `wait` command, inspect its
+logs, stop it with `crust_procs_stop`, and verify the listener is released.
+Do not hold a serialized one-shot call open indefinitely as a dev-server
+substitute. Starting the server and loading config execute user code;
+`crust_check_line` proves syntax, not package compatibility or build success.
+See [site selection](/docs/site/intro/) and [editions](/docs/binary-vs-npm/).
+
 ## Verify by hand
 
 The transport is just lines on stdin, so `printf | crust mcp` is a real smoke
@@ -186,7 +222,7 @@ whether all requests or desired checks succeeded:
 
 - [crust-mcp skill](/docs/agent-skills/mcp/) — what the installed skill
   teaches an agent about picking tools.
-- [Agent skills](/docs/agent-skills/) — the ten skills embedded in the binary.
+- [Agent skills](/docs/agent-skills/) — the eleven skills shipped with Crust.
 - [Quickstart](/docs/quickstart/) — the same capabilities as shell lines,
   for humans.
 - [Mock server recipe](/docs/recipes/mock-server/), [Stress

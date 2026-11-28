@@ -4,6 +4,8 @@ title: Releases
 description: Crust 0.4.0 release scope, exact-version installation, and binary provenance.
 ---
 
+import { isPublic, REPO_URL } from '../../lib/site';
+
 ## Crust 0.4.0
 
 Crust 0.4.0 is a coordinated version and documentation milestone. It retains
@@ -17,9 +19,9 @@ baselines, and whole-flow omissions **already shipped in 0.3.9**. See
 are not evidence of application execution or complete API coverage.
 
 The release includes the clean and MongoDB-bundled binaries for Linux and
-macOS on x64 and arm64, plus the matching public npm launchers. See the
-[0.4.0 release](https://github.com/lariocpt/crust/releases/tag/v0.4.0)
-and [source changelog](https://github.com/lariocpt/crust/blob/main/CHANGELOG.md).
+macOS on x64 and arm64, plus the matching public npm launchers.
+
+{isPublic && <p>See the <a href={`${REPO_URL}/releases/tag/v0.4.0`}>0.4.0 release</a> and <a href={`${REPO_URL}/blob/main/CHANGELOG.md`}>source changelog</a>.</p>}
 
 ## Install an exact version
 
@@ -38,7 +40,7 @@ npm install --save-dev --save-exact @lariocpt/crust-mongo@0.4.0
 
 The npm package is a launcher that verifies the matching release binary's
 published SHA-256 before use. It is not a TypeScript library.
-See [compiled binary vs npm module](/docs/binary-vs-npm/) for distribution
+See [editions and install channels](/docs/binary-vs-npm/) for distribution
 and runtime-import boundaries.
 
 After installation, inspect the executable from that project:

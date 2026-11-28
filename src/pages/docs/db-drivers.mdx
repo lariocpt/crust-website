@@ -227,7 +227,13 @@ Now the prompt has two namespaced stages:
 
 Anything with an npm-shipped client fits the same `crust.fn` mold. Register the wrapper in `init.ts`; use the same client directly from a `.ts` script. Install the driver where the file that imports it lives — for the `init.ts` below, that's `~/.config/crust/` (or your project dir for a per-project init): `bun add duckdb-async @clickhouse/client`.
 
-> **Released-binary caveat (measured 2026-11-12):** under the compiled binary, an `init.ts` import resolves only for packages with **no dependencies of their own** — `duckdb-async` and `@clickhouse/client` both carry deps and will fail to load (`crust: failed to load …`), while running crust from source loads them normally. For MongoDB there is a first-class answer instead of a shim: the [mongo variant binary](#mongodb-mongo-builtin) bundles the driver.
+> **Edition boundary:** use **Bun-native (`crust-bun`)** or **loaded
+> (`crust-loaded`)** for project-owned npm imports, installing each client
+> where its importing module resolves it. Compiled core/mongo cannot reliably
+> resolve external dependency trees; do not depend on a dependency-free
+> package happening to work. Loaded's private dependencies are not available
+> for arbitrary user imports. Review each client's own Bun/platform support.
+> See [editions](/docs/binary-vs-npm/).
 
 <CodeSwitcher>
   <Fragment slot="bash">
@@ -268,6 +274,13 @@ Anything with an npm-shipped client fits the same `crust.fn` mold. Register the 
 
 MongoDB is not a Bun.SQL scheme, so it is its own builtin: `mongo "<expr>"` evaluates an expression against a live `db` handle. It ships in the **mongo variant binary**, which bundles the official driver — the clean binary stays zero-dependency and tells you to install the variant instead of failing mysteriously.
 
+There are now two more routes: **Bun-native** uses the optional project
+`mongodb` peer (`bun add mongodb` in the project), and **loaded** supplies the
+driver and its complete required dependency tree privately to the builtin.
+Neither installs a database server. Supply an approved reachable MongoDB
+instance and credentials; never treat a bundled driver as an embedded DB.
+All four editions expose `crust`; select one global provider.
+
 <CodeSwitcher>
   <Fragment slot="bash">
   ```bash
@@ -292,7 +305,12 @@ MongoDB is not a Bun.SQL scheme, so it is its own builtin: `mongo "<expr>"` eval
 
 Shell sugar works the way `mongosh` has it: `db.widgets.find(…)` — the driver's real `db.collection("widgets")` shape is proxied for you. A cursor (`find`/`aggregate`) is drained with `toArray()` so each document becomes its own item; anything else is awaited and emitted as one item. Bad expressions are caught **before** any network call, and every failure is labelled (`mongo: bad expression …`, `mongo: no connection (set $MONGODB_URI)`).
 
-Why a separate binary: a compiled Bun binary cannot load an npm package with dependencies at runtime (the driver's own `bson` import fails to resolve from outside the bundle — measured across three Bun versions). The only path that works is bundling the driver at build time, so crust ships two binaries per platform: the clean default and the `-mongo` variant (a few MB larger, otherwise identical).
+Why a separate **compiled** binary: external driver dependencies such as
+`bson` do not reliably resolve outside a compiled Bun bundle, so compiled
+mongo statically bundles the driver. Native and loaded use ordinary Bun
+execution instead; their runtime/import contracts are different. Loaded's
+private builtin driver is not a promise that `import "mongodb"` in a user
+fixture resolves without a project installation.
 
 ## Troubleshooting
 

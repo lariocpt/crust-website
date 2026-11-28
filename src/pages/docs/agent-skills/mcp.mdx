@@ -4,7 +4,7 @@ title: crust-mcp
 description: The crust-mcp skill — teaches an MCP-capable agent to drive crust through the protocol — which of the sixteen crust_* tools fits a task, what persists between calls and what never does, and why every nonzero run comes back as an error result with verbatim output.
 ---
 
-**`crust-mcp`** is the tenth embedded skill. It teaches an agent what it can't
+**`crust-mcp`** is one of eleven shipped skills. It teaches an agent what it can't
 guess from tool names alone: the two execution planes, what survives a call
 boundary, and how to read a failure. The human-facing half — installing and
 configuring `crust mcp` — is on [MCP server](/docs/mcp/); this page is what
@@ -35,6 +35,21 @@ job dies when the server exits**, so the skill pushes agents to stop tools by
 id and never to assume a session outlives the conversation.
 
 ## Side-effect classes and teardown tiers
+
+Edition selection applies to every call. Compiled core/mongo embed Bun;
+**Bun-native** uses your Bun plus optional project peers; **loaded** uses its
+private pinned Bun and private dependencies. Managed one-shot children keep
+the active edition; they do not substitute a system Bun, Node or npm.
+Prefer an absolute executable path in host registration.
+
+The tool count stays **16**: no site-specific schema is added. Use
+`crust_run_line` for bounded `site build /ABS/project/site.config.ts` with a
+schema-supported `cwd` and timeout. Use existing `crust_procs_start` for dev,
+invoking the absolute active Crust executable; keep the id, gate readiness,
+query logs, stop and verify listener release. Compiled site commands redirect.
+For native/loaded, a compatible config-project/workspace site wins; declared
+missing/broken/incompatible selections fail without fallback. Loaded falls
+back privately only when no selection exists. See [site](/docs/site/intro/).
 
 Beyond the plane fork, the skill names four tool classes by what they touch —
 **static check** (`crust_check_line`, syntax-only child, possibly `sh -n`), **execution** (arbitrary
@@ -116,7 +131,7 @@ Keep `expect` out of `target` when the summary must survive a status failure.
 ## Related
 
 - [MCP server](/docs/mcp/) — installing and configuring the server itself.
-- [Agent skills](/docs/agent-skills/) — the ten skills and how install works.
+- [Agent skills](/docs/agent-skills/) — the eleven skills and how install works.
 - [crust-procs](/docs/agent-skills/procs/) and
   [crust-logs](/docs/agent-skills/logs/) — the semantics the lifecycle tools
   wrap.

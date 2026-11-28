@@ -8,6 +8,25 @@ description: How to invoke crust and how to read what it answers — the four ru
 line run*, and *why did it say that number*. Everything here was measured
 against the binary, not inferred from its source.
 
+## Choose the runtime before choosing a command
+
+Compiled core and mongo embed Bun; neither is Node-native. **Bun-native
+(`crust-bun`)** uses your Bun and optional compatible project peers.
+**Loaded (`crust-loaded`)** carries private pinned Bun 1.4.4, site and MongoDB
+driver dependencies. All provide `crust`: choose one global provider.
+Loaded archive use needs no system Bun/Node/npm; its npm installation needs
+Node >= 18, npm and `tar`, with no runtime download or fallback.
+
+Native and loaded support project-owned npm imports and `site build` / `site
+dev`. Site selection belongs to the canonical config project/workspace,
+including valid hoisted packages. An installed compatible project engine wins;
+declared missing/broken/incompatible selections fail. Only loaded may use its
+private engine when no project selection exists. Pin `@crust/site` locally
+for editor types and keep one module identity for config, layouts and engine.
+Compiled editions still redirect site commands.
+[Edition details](/docs/binary-vs-npm/) are part of invocation correctness,
+not an invitation to install another provider over an existing global command.
+
 ## Run modes
 
 | Invocation | What happens |
@@ -20,7 +39,7 @@ against the binary, not inferred from its source.
 | `crust --check '<line>'` | Parse without running. [Below](#--check-the-linter-and-its-edges). |
 | `crust --env-file <path> …` | Loads `.env` before *any* run mode and before `init.ts`. |
 | `crust -h` / `-V` | Usage / version, exit 0. |
-| `crust --build-info` | Build provenance as JSON on stdout (exit 0, nothing on stderr) — and exactly four keys, `{ "version", "gitCommit", "bun", "platform" }`: the key set is the whole output, so a reader can rely on the shape. `gitCommit` is the commit the tag resolves to, stamped by the release workflow on the GitHub/npmjs plane; it is `"dev"` on builds from an unstamped tree — dev, local, and the LAN/Jenkins plane, whose version string already carries the short sha. Listed in `--help` beside `-V`. [Comparing releases](#comparing-releases) uses it. |
+| `crust --build-info` | Build provenance as JSON on stdout (exit 0, nothing on stderr) — exactly four keys, `{ "version", "gitCommit", "bun", "platform" }`. The updated public and LAN release pipelines stamp and verify the source commit; unstamped local and older LAN artifacts can report `"dev"`. Listed in `--help` beside `-V`. [Comparing releases](#comparing-releases) uses it. |
 
 Two argument mistakes are refused with exit 2 rather than guessed at, because
 a silently-dropped argument is how a green CI step runs the wrong test: `-c`
@@ -59,8 +78,10 @@ per binary. The curl channel installs one binary into `~/.local/bin`, so to
 keep two releases side by side, install the older one into its own directory
 with the installer's own options (`--version <verA> --dir /opt/<verA>`) and the
 same two `--build-info` commands compare them. Builds from an unstamped tree —
-dev, local, and the LAN/Jenkins plane, whose version string already carries the
-short sha — report `gitCommit: "dev"`.
+dev and local builds — report `gitCommit: "dev"`. The updated LAN pipeline
+also stamps the source commit and verifies it before publication; older LAN
+artifacts can still carry `"dev"`, so inspect the actual build rather than
+inferring provenance from the channel.
 
 ## Exit codes
 

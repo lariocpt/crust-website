@@ -6,6 +6,19 @@ description: The html tagged template — one escape function, the value-range f
 
 Layouts build documents with the `html` tagged template. A tagged template cannot enforce rules by inspecting its literal (``html`<scr${"i"}pt>` `` defeats any literal check), so the enforcement is a **value-range fence**: every interpolated value's character range is recorded (recursively, through arbitrary nesting), and a post-render pass over the assembled document fails the build when a value range crosses a protected boundary.
 
+## Module identity is part of the fence
+
+Use one canonical `@crust/site` instance for config, layouts and engine.
+`Html` uses a private module brand, not `Symbol.for`: a value from another
+copy is not trusted merely because it has the same shape or version.
+`BuildError` also preserves ordinary `instanceof` identity.
+
+The **Bun-native** and **loaded** adapters select the config project's
+compatible engine (including a valid workspace-hoisted copy). Declared
+missing/broken/incompatible selections fail; loaded's private engine is used
+only with no project selection. Pin the project package for editor types,
+and do not import helpers from loaded's private filesystem paths.
+
 ## Escaping
 
 One escape function, applied to every interpolated value: `& < > " '` → entities, with `&` replaced first so emitted entities are never double-escaped. A value can never contribute a raw structural character — which also kills entity smuggling (`java&#10;script:`) and neutralizes RCDATA elements like `<title>`/`<textarea>`.
