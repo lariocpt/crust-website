@@ -81,7 +81,7 @@ For operations whose request prerequisites can be represented (see [security and
 
 Every 400 case perturbs a **schema-valid base body** — required fields are synthesized from the schema (format-aware: emails, uuids, dates, and values built from the field's own `pattern` — classes, quantifiers and groups, each verified against the regex before it is used) so exactly one thing is wrong per case. The wrong-type case for a nullable field is a value of a genuinely wrong type, never `null`: the union permits `null`, so sending it would assert nothing. Authz cases (401/403) also carry a valid body, because routes that validate before the auth middleware would otherwise 400 ahead of the status under test.
 
-And each mutated body is **proven** (new in 0.4.2) to violate the schema at the field its case names before the case is emitted. That is a stricter question than crust's own validator can answer: it passes every keyword it does not judge, so "no violations" is not "valid", and reading it that way shipped five kinds of false test — each asserted `-> 400` against a server that correctly answers `200`:
+Each mutated body is checked by a proof layer (new in 0.4.2) that distinguishes **proven invalid**, **proven valid**, and **incomplete proof**. The mock validator passes keywords it does not judge, so "no violations" alone is not proof of validity. These mutations, for example, do not necessarily justify a rejection:
 
 | The mutation | Why it was not a violation |
 |---|---|
@@ -92,6 +92,10 @@ And each mutated body is **proven** (new in 0.4.2) to violate the schema at the 
 | send an "unexpected property" | the schema declared that property's name |
 
 A mutation proven still-valid is dropped and named, on stdout and in the manifest's `unsupported` list — emitting it would assert a rejection the schema does not demand. A rejection that is proven only at the **object** (a union branch that demands the field, so the violation is not attributable to the field) keeps its status assertion and gives up the location it cannot earn; the manifest records that as a status-only case rather than letting the case claim more than was proved.
+
+Unsupported or unjudged constraints do not automatically prove a value valid or invalid. Some cases with incomplete proof remain emitted and are disclosed as unproven; review those notices before execution. FastAPI cases without an attributable body location are dropped rather than given a permissive body matcher.
+
+Base values honor `const`, numeric bounds and `multipleOf`, integer granularity, and `uniqueItems` within the supported subset. For example, an integer window from `1.5` to `2.5` admits `2`; `1.5` to `1.9` admits no integer. A unique array requiring two items cannot be filled from a one-value enum. Notices distinguish proven contradictions in the spec from generator limitations and report operations left with no negative cases.
 
 ### Response schemas ride along — `output.schema`
 
@@ -211,29 +215,15 @@ The rules that keep the matrix sane:
   whose gate answers before the body is read. What was dropped is printed
   (`gen-fixtures: 2 case(s) skipped for POST /things …`): a smaller suite is a fact to report, not a
   silence to ship.
-- **A drop notice says whose fault it is.** Some specs allow no value at all:
-  `{type: integer, format: int32, enum: ["0 (StandardHDD)", "1 (StandardSSD)", "2 (PremiumSSD)"]}` is
-  how one real spec writes a disk type — enum members as YAML strings beside an int32 — and
-  `{type: string, enum: [true, false]}` is how another writes a switch. No generator fills those
-  fields, so the notice names the spec's own contradiction and where it sits
-  (`… the SPEC contradicts itself: 'vmSpecs' — /diskType: enum ["0 (StandardHDD)", …] fails type …`)
-  rather than blaming crust's value, which would send you to open an issue against the wrong repo.
-  Fields where crust's own value is what breaks keep that wording, and a body with both says both.
-   The same reading (new in 0.4.2) covers the non-enum spellings of "no value fits": an empty numeric window
-   (`{integer, minimum: 1.5, maximum: 1.9}` admits no integer), `minLength` above `maxLength`,
-   `minItems` above `maxItems`, and `uniqueItems` demanding more distinct members than `items` can
-   supply (`minItems: 2` over `items: {enum: ["only"]}` asks for two distinct values from a one-value
-   set). The distinct-value count is an **upper bound** — a member the proof layer cannot judge stays
-   counted, a proven-violating one is out — so an unsatisfiable verdict is never a guess. A case that
-   *removes* an unsatisfiable field survives: with the field absent the contradiction is absent, so its
-   only defect is the missing requirement it asserts.
-  Only keywords that MUST hold are followed, so an unsatisfiable *optional* field is not reported (a
-  base body omits optional fields) and a union counts as the spec's only when *every* branch is
-  unsatisfiable. Across the 39 APIs-guru specs that emit these notices, the mentions naming crust's
-  value went 68, then 24 once a body declared across `allOf` branches was read as one body, then 7.
-  The summary also ends with `note: N operation(s) left with no negative cases` (32 of them across
-  those specs): “40 cases dropped” and “this operation is uncovered” are different facts, and
-  per-operation notices are the first thing a CI step greps away.
+- **Drop notices distinguish contradictions from generator limitations.** Proven contradictions
+  include enum members incompatible with the declared type, empty integer windows, reversed
+  length bounds, and unique arrays requiring more distinct values than their item schema can
+  supply. Unjudged values remain counted when bounding the available distinct values.
+  Optional fields omitted from the body do not make it unsatisfiable, and a union is called
+  contradictory only when every alternative is unsatisfiable. Removing a contradictory required
+  field can still yield a useful missing-required case. Review both the per-case notices and
+  `note: N operation(s) left with no negative cases`: dropped cases and uncovered operations are
+  different facts.
 - Every `$ref` is inlined **once and shared**, and inlining stops after 200,000 nodes. Copying at
   each occurrence turned one real few-MB spec into a 2.03 GB structure and ran out of memory; past
   the budget a `$ref` inlines as `{}`, exactly as a cyclic one does, and gen-fixtures says so.
@@ -260,7 +250,7 @@ The rules that keep the matrix sane:
 - `maxLength` above 4096 is skipped — checked-in files stay reviewable.
 - `maximum: Number.MAX_SAFE_INTEGER` is treated as an "unbounded" sentinel and skipped.
 - Zod-style nullable wrappers (`anyOf: [X, {type: "null"}]`) are unwrapped, so nullable fields get their boundary cases too.
-- The pattern case is deduped when the wrong-type case already sends an unparseable string.
+- Wrong-type and pattern violations are separate cases: rejecting the wrong JSON type does not prove the server enforces a string pattern.
 - The extra-property case asserts only status + `code === "validation"` — unknown-key naming in `fieldErrors` varies too much by server to pin.
 
 Two practical notes from running these against real servers:
@@ -307,15 +297,15 @@ Unless you pass `--no-flows`, qualifying collection paths also get a flow suite:
 {"name":"gen-value-x","kind":"widget"} | POST $GEN_URL_THINGS -H "$GEN_AUTH_HEADER" | assert (r => r.status === 201) | (r => r.json()) | capture GEN_ID_THINGS (b => b.thing.id)
 GET $GEN_URL_THINGS/$GEN_ID_THINGS -H "$GEN_AUTH_HEADER" | assert (r => r.status === 200) | (r => r.json()) | assert (j => process.env.GEN_ID_THINGS !== undefined && String(j.thing.id ?? "") === process.env.GEN_ID_THINGS)
 {"name":"gen-value-x1","kind":"widget"} | PATCH $GEN_URL_THINGS/$GEN_ID_THINGS -H "$GEN_AUTH_HEADER" | expect 200
-GET $GEN_URL_THINGS/$GEN_ID_THINGS -H "$GEN_AUTH_HEADER" | assert (r => r.status === 200) | (r => r.json()) | assert (j => String(j.thing.name ?? "") === "gen-value-x1")
+GET $GEN_URL_THINGS/$GEN_ID_THINGS -H "$GEN_AUTH_HEADER" | assert (r => r.status === 200) | (r => r.json()) | assert (j => { const equal = (a, b) => a === b || (a !== null && b !== null && typeof a === "object" && typeof b === "object" && Array.isArray(a) === Array.isArray(b) && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(k => Object.prototype.hasOwnProperty.call(b, k) && equal(a[k], b[k]))); return equal(j.thing.name, "gen-value-x1"); })
 {} | DELETE $GEN_URL_THINGS/$GEN_ID_THINGS -H "$GEN_AUTH_HEADER" | expect 204
 GET $GEN_URL_THINGS/$GEN_ID_THINGS -H "$GEN_AUTH_HEADER" | expect 404
 ```
 
 - **Line 1 — create.** The body is the same schema-valid base body the 400 cases perturb. The status comes from the op's lowest documented 2xx. The tail parses the response and `capture`s the new id into `$GEN_ID_THINGS` — the generator derived *where* the id lives (`b.thing.id`) from the POST's 2xx response example/schema.
-- **Line 2 — read** (identity asserted as of 0.4.2). Interpolates the captured id into the item URL and asserts the response **is** that resource: the id field at the captured location must equal the captured id (`capture` values live in `process.env`, which is how a JS predicate reads them). It used to ask whether the id appeared anywhere in the body — `JSON.stringify(j).includes(...)`, which `{"id":"wrong","note":"<id>"}` satisfied, and with the variable unset the `?? " "` fallback passed any body containing a space. A read that passes for the wrong resource proves nothing.
+- **Line 2 — read.** Interpolates the captured id into the item URL and compares the id at **GET's own documented response path** with the captured id, requiring the capture to be set. POST supplies the capture path, not the GET assertion path. If GET documents no id path, the emitted read is explicitly **status-only** and proves no identity.
 - **Line 3 — update.** Prefers PATCH over PUT when both exist, sends a body the operation's **own** request schema accepts (so a PATCH whose schema declares `required` gets those fields — one arbitrary property was a body the endpoint correctly rejected), and perturbs one value so the step proves the update was applied rather than merely accepted.
-- **Line 4 — read-after-update** (new in 0.4.2). Reads the item back and asserts the changed value persisted, at the read response's own location. Emitted when the read response's shape says where that field lives; otherwise the check falls back to the create response, and if neither does, the update step stays status-only rather than guessing a path.
+- **Line 4 — read-after-update.** When an alternate value can be derived and GET exists, reads back the changed field at **GET's documented path**, never POST's. A missing GET field path produces an explicitly **status-only** read-back, not a persistence assertion. Comparisons use structural JSON equality: scalar types and array order matter; object key order does not.
 - **Line 5 — delete.** Emitted only when the spec documents a DELETE.
 - **Line 6 — tombstone.** The read-after-delete `404` — emitted only when the item GET documents a 404 *and* a DELETE exists.
 
@@ -489,7 +479,9 @@ export const expectations = {
 };
 ```
 
-**`validationErrorTypes` — earning the constraint** (new in 0.4.2). It maps a crust constraint name — `required`, `type`, `enum`, `pattern`, `minLength`, `maxLength`, `minimum`, `maximum`, `additionalProperties` — to the code this API puts in the entry's `type` for it; pydantic v2 answers `minLength` with `string_too_short` and `required` with `missing`. Where a constraint is mapped the matcher asserts that code, so an unrelated error at the right location (`type: "unrelated_failure"`) fails the case instead of satisfying it. An unmapped constraint stays **field**-attributed: crust will not guess a server's error vocabulary and call the guess a proof. The crust envelope carries no machine-readable rule code at all, so it stays field-attributed by construction. Every validation case records how strong its matcher actually is as `validationOracle.attribution` — `status` (rejected, location not claimed), `field` (an error named this field) or `constraint` (the named rule failed) — beside `validationOracle.constraint`, which names the specific keyword and is finer than the mutation `kind` (that collapses `minLength`/`maxLength`/`minimum`/`maximum` into `bound`). An unknown constraint name is a configuration error, not an inert entry: a typo'd key would silently configure nothing.
+**`validationErrorTypes` — earning the constraint.** Maps a supported constraint name to the API's error `type`, for example `minLength: "string_too_short"` or `required: "missing"` in Pydantic v2. A mapped code is asserted **only when proof over the full mutated body establishes that exact rule at that exact field**. A mapping alone is insufficient; otherwise the matcher remains field-level where attributable. Wrong-type and pattern cases do not borrow each other's rule proof. Unknown constraint names are configuration errors.
+
+The manifest's `validationOracle.attribution` describes the emitted assertion: **status** means rejection without a location claim, **field** means an error names the target field, and **constraint** additionally checks the mapped rule code. The Crust envelope has no machine-readable rule code and cannot earn constraint attribution. These are generation-time descriptions, not evidence that tests ran.
 
 **What `validationEnvelope: "fastapi"` actually asserts** (new in 0.3.8). It changes the *shape* of the body assertion — never its status, and never inferred from one. Omitted, the matrix keeps the canonical `{ error, code: "validation", fieldErrors }` body byte for byte. Set, each validation case expects a FastAPI-shaped body: a `detail` array containing an error whose `loc` equals the case's own body location — `["body", "<field>"]`, derived from the mutated schema field, never parsed from a case name (an unexpected-property case targets the synthetic field `crustUnexpectedProp`) — with nonempty string `msg` and `type`. No message text is ever matched: the location is the contract. A wrong-field error, a query/path location, a malformed entry or a generic body fails under **either** envelope, and a case whose mutation cannot be attributed to a body location is dropped and disclosed in the manifest's `unsupported` list rather than weakened. The documented response schema stays attached — predicate and schema are cumulative — and a documented `400` still beats a configured `422` even with an envelope set.
 

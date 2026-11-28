@@ -194,11 +194,13 @@ crust -c 'verify-web-links "$PREVIEW_URL" --fixtures site/*.meta.crust.ts'
 
 ## Exit codes
 
+Discovery must complete before crawling: a broken or empty declared child sitemap or robots-declared sitemap fails with exit `2`, even if siblings are healthy and without `--strict`. Cycles and excessive nesting also fail explicitly. A missing conventional root may trigger fallback, but an existing broken root or its declared child cannot be ignored in favor of another convention. Discovery errors identify the failing source and do not emit a partial JSON success report.
+
 | Code | Meaning |
 |---|---|
 | `0` | All checks pass. |
 | `1` | One or more failures (broken link, missing anchor, redirect chain, OG image issue, meta mismatch). With `--strict`: also a run that finished having left discovered links unchecked. |
-| `2` | Bad args, sitemap unreachable, or fixtures malformed. |
+| `2` | Bad args, incomplete/failed sitemap discovery, or fixtures malformed. |
 
 ## Related
 

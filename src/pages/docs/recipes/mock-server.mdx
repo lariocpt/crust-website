@@ -434,6 +434,8 @@ What is checked: path/query parameters (string values coerced to the declared `i
 
 The governing rule: **a schema the walker can't judge validates successfully.** Unknown formats, uncompilable patterns, unresolvable `$ref`s, and unsupported keywords (`not`, `uniqueItems`, `multipleOf`, …) never produce a violation — the validator never invents a failure it can't justify. Non-JSON bodies (multipart, form) pass untouched. Extra properties are never rejected **unless you pass `--strict`**, which enforces a *literal* `additionalProperties: false` — and only at object nodes the walker can fully judge: allOf-merged objects, nodes with combinator siblings, and `patternProperties` stay exempt (the classic validator false positive), while `anyOf`/`oneOf` branches enforce internally. `--strict` implies `--validate` and composes with `--proxy` in both directions.
 
+The shared server API and MCP follow the same implication: `strict: true` enables request validation even without `validate: true`. In proxy mode, violations are still recorded rather than used to reject or replace upstream traffic.
+
 `--validate` composes with `--stateful`: an invalid POST answers `422` and **creates nothing** — which is exactly what makes the combination a good stand-in backend for frontend form work. (The mock's `422` is deliberately distinct from your real server's documented `400` contract — [generated negative fixtures](/docs/recipes/gen-fixtures/) still belong against the real thing.)
 
 ### A Swagger 2.0 body is a parameter, and it is validated
