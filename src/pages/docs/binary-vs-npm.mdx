@@ -44,7 +44,8 @@ dependencies are not a global `node_modules` or a general-purpose import map.
 | System Bun needed | No | No |
 | First execution | Already installed | May download the binary if not cached |
 
-Every release is listed on <a href={NPM_PAGE_URL}>the package's page</a>.
+See <a href={NPM_PAGE_URL}>the compiled-core package's page</a> for its
+published launcher versions, not availability of every edition.
 A compiled executable is roughly 90 MB because it embeds Bun. It is not a
 plain JavaScript module exposed as a `crust/…` library.
 
@@ -76,6 +77,13 @@ Use your plane's registry and choose just one provider:
 These commands describe the edition release contract; availability depends
 on that channel having published its matching artifacts and packages.
 A checkout or a documentation update alone does not make a release available.
+
+{isPublic && <section>
+  <h3 id="independent-public-availability">Independent public availability</h3>
+  <p>The tag-driven workflow verifies and publishes <code>@lariocpt/crust-bun</code> independently of loaded archives and compiled binaries. Bun-native can therefore be available while another edition is blocked by its reviewed website or runtime-redistribution materials. Native publication does not approve runtime redistribution or establish availability of any other edition, even at the same version.</p>
+  <p>Stable native versions use <code>latest</code>; prereleases use <code>next</code>. Channel promotion only moves forward in SemVer order. Check the intended package and version in its registry, and use <code>crust --build-info</code> to inspect the installed runtime and source identity. npmjs publication and the GitHub Packages mirror have separate outcomes; a mirror failure does not undo npmjs publication.</p>
+  <p>This independent chain is specific to the public release workflow; it does not change LAN publishing.</p>
+</section>}
 
 **Loaded archive:** obtain the archive for the exact release, platform and
 architecture from your artifact plane, verify its published SHA256 before
@@ -115,8 +123,11 @@ compiled bundle. Relative modules and Bun builtins remain useful; the mongo
 variant's bundled driver supports the builtin, not arbitrary user imports.
 Global package-stage discovery does not remove this compiled-runtime limit.
 
-For native, install optional peers in the project that needs them. For
-reproducible site authoring, pin a compatible site version locally:
+For native, install optional peers in the project that needs them; they are
+not auto-installed runtime dependencies. The site peer is published separately:
+a native release neither publishes it nor guarantees a matching site version
+is available. For reproducible site authoring, pin an available compatible
+site version locally:
 
 ```bash
 bun add -d --exact @crust/site@0.4.2
