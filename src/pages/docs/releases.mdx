@@ -4,7 +4,7 @@ title: Releases
 description: Crust 0.4.2 candidate scope, historical releases, exact-version installation, and provenance limits.
 ---
 
-import { isPublic, REPO_URL } from '../../lib/site';
+import { href, isPublic, REPO_URL } from '../../lib/site';
 
 ## Crust 0.4.2 — release candidate
 
@@ -32,16 +32,30 @@ or website update does not establish release availability.
   earlier errors, strict mocks enable request validation, and failed sitemap
   discovery is not reported as a successful crawl.
 
+{isPublic && <p><strong>Independent Bun-native publication:</strong> the public tag-driven workflow tests and consumer-verifies the native package independently of loaded and compiled publication, then publishes the same packed tarball to npmjs and its separate GitHub Packages mirror. Native may become available while runtime-bearing editions remain blocked; this does not approve redistribution or announce another edition's availability. The optional site peer remains separately published. See <a href={href('/docs/binary-vs-npm/#independent-public-availability')}>independent public availability</a>.</p>}
+
 Generated suites and manifests remain **generation artifacts**, not evidence
 that an application API, persistence layer or authorization policy passed.
 Review prerequisites, omissions, credentials and cleanup before execution.
 
 ### Maintainer tooling and redistribution status
 
-The source checkout includes the internal `utils/validate-source-kit.ts`
-validator and `utils/source-kit/README.md`. It checks supported records and
-archive/delivery integrity locally; it is **not a Crust builtin**, a source-kit
-assembler, a rebuild runner, legal approval or a publication gate.
+The source checkout includes these internal maintainer tools:
+
+- `utils/validate-source-kit.ts` checks supported records and archive/delivery
+  integrity locally. It is not a source-kit assembler or a publication gate.
+- `utils/collect-redistribution.ts` collects pinned review inputs and reconciles
+  dependency and notice candidates. Successful technical checks can still leave
+  unresolved review gaps; reports remain `draft-unapproved`.
+- `utils/acquire-webkit.ts` provides explicit, bounded WebKit source acquisition
+  and offline reuse of eligible retained Git objects into a fresh run. It requires
+  the documented Linux workspace and resource guards; reuse never falls back to
+  downloading, and acquisition does not establish complete source closure.
+
+These are **checkout-only utilities**, not shipped Crust builtins or MCP tools.
+They do not execute upstream build recipes, run recipient rebuilds, approve
+redistribution or publish artifacts. Read the guides before any real acquisition;
+synthetic tests are not evidence that the actual source can be rebuilt.
 
 The tracked collection at
 `packages/crust-loaded/redistribution/bun-1.4.4/README.md` is explicitly
@@ -50,7 +64,7 @@ tests do not establish complete source/relink materials, authentic rebuild
 evidence, reviewer approval or hosted source availability. Do not use the
 collection as approved redistribution input.
 
-{isPublic && <p>Maintainers: read the <a href={`${REPO_URL}/blob/aa7aff74a55a1cfc2203d69ea85e694607b56b32/utils/source-kit/README.md`}>internal validator guide</a> and <a href={`${REPO_URL}/blob/aa7aff74a55a1cfc2203d69ea85e694607b56b32/packages/crust-loaded/redistribution/bun-1.4.4/README.md`}>redistribution collection status</a> at the audited source revision.</p>}
+{isPublic && <p>Maintainers: read the <a href={`${REPO_URL}/blob/4f40f732ecda1d01323291f32612423a525d2510/utils/source-kit/README.md`}>internal validator guide</a>, <a href={`${REPO_URL}/blob/4f40f732ecda1d01323291f32612423a525d2510/utils/redistribution/README.md`}>collection and reconciliation guide</a>, <a href={`${REPO_URL}/blob/4f40f732ecda1d01323291f32612423a525d2510/utils/SOURCE-ACQUISITION.md`}>source acquisition and reuse guide</a>, and <a href={`${REPO_URL}/blob/4f40f732ecda1d01323291f32612423a525d2510/packages/crust-loaded/redistribution/bun-1.4.4/README.md`}>redistribution collection status</a> at the pinned source revision.</p>}
 
 ## Crust 0.4.0
 
@@ -102,14 +116,19 @@ rather than assuming a cached executable is current.
 
 ## Evidence and safety boundaries
 
-The release workflow tests the source, builds the platform variants, verifies
-compiled metadata and variant behavior, and publishes binaries before their
-npm launchers. Website PR and public-build gates check shell grammar through a
-compiled binary and site TypeScript examples against an exact pinned Crust
-source revision. Missing validation prerequisites fail the gate rather than
-counting as a pass. Website builds and internal links are checked separately
-from post-deployment live links; none of these establishes that an unpublished
-candidate is available to install.
+For runtime-bearing editions, the release workflow tests the source, builds
+the platform variants, verifies compiled metadata and variant behavior, and
+publishes binaries before their npm launchers. Runtime-bearing publication
+retains its reviewed website and runtime-material gates.
+
+{isPublic && <p>The independent Bun-native chain still requires source tests, type checking, linting and offline consumer verification of the exact packed tarball. It does not require the cross-repository website approval or Bun runtime-redistribution materials used by runtime-bearing editions.</p>}
+
+Website PR and public-build gates check shell grammar through a compiled binary
+and site TypeScript examples against an exact pinned Crust source revision.
+Missing validation prerequisites fail the gate rather than counting as a pass.
+Website builds and internal links are checked separately from post-deployment
+live links; none of these establishes that an unpublished candidate is available
+to install.
 
 Those gates do not prove that an application API or database has been tested,
 that generated fixtures pass, or that an MCP host has registered the server.
