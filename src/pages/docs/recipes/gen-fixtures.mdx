@@ -79,7 +79,7 @@ For operations whose request prerequisites can be represented (see [security and
 | **400** per boundary | Same precondition — one case per violated `minLength` / `maxLength` / `minimum` / `maximum` / `pattern`, for required **and** optional fields. Nullable fields count: both the zod-style `anyOf: [X, {type: "null"}]` wrapper and OpenAPI 3.1's `"type": ["string", "null"]` union are unwrapped to the real schema first, so a nullable field gets its boundary cases under either spelling. | same as above |
 | **400** extra property | The body schema has `additionalProperties: false`. | `status: 400`, `code === "validation"` |
 
-Every 400 case perturbs a **schema-valid base body** — required fields are synthesized from the schema (format-aware: emails, uuids, dates, and values built from the field's own `pattern` — classes, quantifiers and groups, each verified against the regex before it is used) so exactly one thing is wrong per case. The wrong-type case for a nullable field is a value of a genuinely wrong type, never `null`: the union permits `null`, so sending it would assert nothing. Authz cases (401/403) also carry a valid body, because routes that validate before the auth middleware would otherwise 400 ahead of the status under test.
+The generator **attempts a schema-valid base body**, synthesizing required fields with format-aware values and supported patterns. That is not a universal validity or single-defect guarantee: schemas can be contradictory, value synthesis can be limited, and proof can be incomplete. The filters below remove known unrelated defects and disclose cases whose proof is incomplete. Nullable wrong-type candidates must not use `null` when the schema permits it. Authz cases also carry a synthesized body, but its validity and the server's validation/auth ordering still need review; an invalid body can produce a validation response before the intended auth rejection.
 
 Each mutated body is checked by a proof layer (new in 0.4.2) that distinguishes **proven invalid**, **proven valid**, and **incomplete proof**. The mock validator passes keywords it does not judge, so "no violations" alone is not proof of validity. These mutations, for example, do not necessarily justify a rejection:
 
@@ -188,16 +188,17 @@ The rules that keep the matrix sane:
   values so existing matrices do not churn. An explicit `pattern` **outranks the field-name
   heuristics**: a field called `job_id` carrying `^job-[0-9]{3}$` gets a value matching the pattern,
   not the stable uuid, because a guess from a name must not beat what the schema says.
-- The **valid base body honours the schema's own bounds** — `maxLength`, `minLength`,
+- Base-body synthesis attempts to honour the schema's own bounds — `maxLength`, `minLength`,
   `minItems`/`maxItems`, `minimum`/`maximum`. Every 400-case perturbs that body, so where it was
   already invalid the expected 400 could arrive for the wrong reason: a false pass, which is the one
   thing crust must never produce. The fixed format values are deliberately unchanged, since
   checked-in matrices are CI-diffed against a regeneration.
-- A **wrong-type case is only generated when the value is actually rejected**. A field whose schema
+- A **wrong-type candidate is checked against the whole body schema**. A field whose schema
   constrains nothing — `{properties: {…}}` with no `type`, a description-only node — has no wrong
   value, so such a case would assert `-> 400` for a request a correct API answers 200: a test that
   fails against a correct implementation. 6,101 were derivable from a 4,138-spec corpus. crust owns
-  the validator, so it asks it rather than guessing.
+  the generator-side proof layer: proven-valid mutations are dropped, while incomplete proof is
+  disclosed rather than silently treated as validity or rejection.
 - A missing `type` is **inferred from the keywords present**, sharing one implementation with the
   mock — so `{minLength: 3}` with no `type` now yields the boundary case it silently skipped before.
 - A **body crust cannot fill carries no cases it cannot attribute**. The pattern sampler returns a
@@ -209,10 +210,11 @@ The rules that keep the matrix sane:
   were still losing cases from 186 declined fields down to 11, with nothing that used to build
   falling back; what remains is a lookahead, `\A`/`\Z` anchors, and a JavaScript regex literal
   written into `pattern`, where JSON Schema takes the leading slash as a literal and nothing can
-  satisfy it. The base body is now checked
-  with crust's own validator and every case whose 400 could name a field other than the one it
-  asserts is dropped — keeping the cases about the invalid field itself, and the 401/403/404 cases,
-  whose gate answers before the body is read. What was dropped is printed
+  satisfy it. Baseline attribution filtering and whole-body mutation proof drop known
+  unrelated defects; object-level rejection can retain only a status-level assertion.
+  Incomplete proof remains explicitly disclosed. The 401/403/404 families are retained by this
+  filter, but that does not prove their body is valid or that every server checks the gate before
+  validating the body. Review that ordering against the target API. What was dropped is printed
   (`gen-fixtures: 2 case(s) skipped for POST /things …`): a smaller suite is a fact to report, not a
   silence to ship.
 - **Drop notices distinguish contradictions from generator limitations.** Proven contradictions
@@ -232,9 +234,10 @@ The rules that keep the matrix sane:
   `default` — that is how a spec restricts one use of a shared type. Structural ones do not: `type`,
   `properties`, `items`, `required`, `additionalProperties`, `allOf`/`oneOf`/`anyOf`, `nullable`,
   `discriminator`. Same reason the mock gives them up (they were illegal beside `$ref` before 3.1, so
-  Swagger-2 conversions are full of leftovers), plus one specific to the generator: a generated case
-  asserts against **crust's own validator**, which resolves a `$ref` and validates the resolved node
-  alone. britbox writes `{$ref: ItvDeleteAccountRequest, type: string}` in an openapi 3.0.0 document;
+  Swagger-2 conversions are full of leftovers). This is Crust's dereferencing model, not a
+  guarantee that an external validator interprets ambiguous siblings the same way. Generator-side
+  proof checks the resulting request schema; the emitted fixture asserts against the **target API**
+  when it is executed. britbox writes `{$ref: ItvDeleteAccountRequest, type: string}` in an openapi 3.0.0 document;
   that used to inline as a string still carrying the target's `required` and `properties` — a node no
   value satisfies — so crust's own base body failed crust's own validator and **all four of that
   spec's JSON-body operations were dropped** behind `crust's own value for the body (type)`. They now
@@ -255,7 +258,7 @@ The rules that keep the matrix sane:
 
 Two practical notes from running these against real servers:
 
-- **Local `$ref`s are inlined; remote ones are not.** A body written as `$ref: "#/components/schemas/Req"` is resolved and gets its full 400 matrix — checked against the published binary, which returned `missing required 'profileToken'`, `wrong type for 'profileToken'` and `unexpected extra property` for exactly that shape. A body written as `$ref: "./common.yaml#/components/schemas/Req"` is not: crust never fetches anything at generation time, so that operation gets no base body and no 400/boundary cases, only the auth/404 ones, and nothing is printed about it. Bundle or inline external refs (`$ref: "./…"` or `$ref: "https://…"`) before feeding a spec in.
+- **In-document `$ref`s are inlined; external refs are not fetched.** A body written as `$ref: "#/components/schemas/Req"` can supply the resolved schema for a matrix, subject to the proof and prerequisite limits above. External file/URL refs do not supply that schema; unresolved refs are cut to an empty schema, so do not infer coverage from the remaining generated cases. The top-level spec may itself be loaded from a URL, and the setup module is imported during generation: this is not a no-I/O guarantee. Bundle or inline external refs (`$ref: "./…"` or `$ref: "https://…"`) before feeding a spec in.
 - **An item-path matrix needs a resource that exists.** The PATCH/PUT boundary cases send an invalid body to a `{param}`, and `resolvePath` fills that with a *random uuid* — the same call the `-> 404` family uses to bait a missing resource. A handler that resolves the resource before reading the body answers `404`, so the case fails a **correct** implementation for a reason no spec states. crust cannot know which order a server uses, and it already emits `-> 404` for that same random id, so it will not also assert `400` there. Those cases are therefore **skipped with a notice naming them**, and each is recorded in the manifest's `unsupported` list with the fix in the wording. Export `resolveKnownPath(ctx, template)` in the setup module to get them back: the same job as `resolvePath`, except every non-scope `{param}` is filled with the id of a resource `shared()` created. Cases that need it are emitted through that function, and the manifest names the requirement `known-resource:<param>` instead of `resource:<param>`.
 
 ### Swagger 2.0: the body is a parameter
@@ -279,7 +282,7 @@ Two edges worth knowing, both of them controls in the suite:
 
   Across those 29 specs, `GET` cases carrying a body went **15 → 0** and 408 of 414 remain — what crust *can* send on a `GET` it still sends, and the 6 that went could never have run. Those operations count toward the `note: N operation(s) left with no negative cases` aggregate (261 of 270 there), because a silently smaller suite is the failure mode this project ranks worst. Control: 120 specs with a body on POST/PUT/PATCH and none on `GET`/`HEAD` — **0 of 120** generated trees differ, hashed rather than counted.
 
-One consequence to expect when you regenerate: the 401/403/404 cases of a 2.0 operation now send the body the spec declares instead of nothing, since a route may validate the body before it checks who is calling. Those cases carry a schema-valid body for exactly that reason.
+One consequence to expect when you regenerate: the 401/403/404 cases of a 2.0 operation now send a synthesized body based on the declared schema instead of nothing, since a route may validate the body before it checks who is calling. Review synthesis limits and server ordering before treating those cases as auth evidence.
 
 ## Generated CRUD flows
 
@@ -302,16 +305,16 @@ GET $GEN_URL_THINGS/$GEN_ID_THINGS -H "$GEN_AUTH_HEADER" | assert (r => r.status
 GET $GEN_URL_THINGS/$GEN_ID_THINGS -H "$GEN_AUTH_HEADER" | expect 404
 ```
 
-- **Line 1 — create.** The body is the same schema-valid base body the 400 cases perturb. The status comes from the op's lowest documented 2xx. The tail parses the response and `capture`s the new id into `$GEN_ID_THINGS` — the generator derived *where* the id lives (`b.thing.id`) from the POST's 2xx response example/schema.
+- **Line 1 — create.** The body is synthesized from the create schema, merged with any override, and filtered for proven violations as described under qualification below. This is not a universal validity guarantee for unjudged constraints. The status comes from the op's lowest documented 2xx. The tail parses the response and `capture`s the new id into `$GEN_ID_THINGS` — the generator derived *where* the id lives (`b.thing.id`) from the POST's 2xx response example/schema.
 - **Line 2 — read.** Interpolates the captured id into the item URL and compares the id at **GET's own documented response path** with the captured id, requiring the capture to be set. POST supplies the capture path, not the GET assertion path. If GET documents no id path, the emitted read is explicitly **status-only** and proves no identity.
-- **Line 3 — update.** Prefers PATCH over PUT when both exist, sends a body the operation's **own** request schema accepts (so a PATCH whose schema declares `required` gets those fields — one arbitrary property was a body the endpoint correctly rejected), and perturbs one value so the step proves the update was applied rather than merely accepted.
+- **Line 3 — update.** Prefers PATCH over PUT when both exist and plans a body proven valid within the operation's **own** supported request schema (including PATCH `required` fields). It attempts to derive a changed value, but the emitted update step checks **only the acknowledgement status**, not persistence. If no changed value can be proven, the flow explicitly says persistence is not asserted.
 - **Line 4 — read-after-update.** When an alternate value can be derived and GET exists, reads back the changed field at **GET's documented path**, never POST's. A missing GET field path produces an explicitly **status-only** read-back, not a persistence assertion. Comparisons use structural JSON equality: scalar types and array order matter; object key order does not.
 - **Line 5 — delete.** Emitted only when the spec documents a DELETE.
 - **Line 6 — tombstone.** The read-after-delete `404` — emitted only when the item GET documents a 404 *and* a DELETE exists.
 
 The generated `flows.gen.setup.ts` adapts your existing setup module — it calls `shared()` and `headersFor(ctx, "member")` to seed `$GEN_AUTH_HEADER`, and `resolvePath` per flow to seed `$GEN_URL_<T>`. Same contract, no extra exports.
 
-**Qualification** — a collection path `P` gets a flow when: it has a POST with an `application/json` request schema and a documented 2xx; an item path `P/{param}` with at least one of GET/PUT/PATCH/DELETE exists; `P` carries no path params beyond the scope param (nested collections are skipped with a stdout notice); the created id's location is derivable from the POST's 2xx response — the media `example`, else `schema.properties`: top-level `id`, else the first object-valued property containing an `id` (not derivable → skipped with a notice naming the path); and the derived create body satisfies its own schema — checked with the same strict proof the matrix uses, so `multipleOf`, `const` and `uniqueItems` bind here exactly as `pattern` does. A required field crust cannot fill would 400 on the flow's very first step, so the flow is skipped with a notice instead of shipped, and `flowOverrides` is how you fill it. An override **fixes** a body rather than certifying one: the check runs on the merged result, so `body: {}` contributes nothing and the unsound derived body still skips the flow — with the notice that would have named it.
+**Qualification** — a collection path `P` gets a flow when: it has a POST with an `application/json` request schema and a documented 2xx; an item path `P/{param}` with at least one of GET/PUT/PATCH/DELETE exists; `P` carries no path params beyond the scope param (nested collections are skipped with a stdout notice); the created id's location is derivable from the POST's 2xx response — the media `example`, else `schema.properties`: top-level `id`, else the first object-valued property containing an `id` (not derivable → skipped with a notice naming the path); and the merged create body has no proven schema violation. This uses the strict proof layer rather than the permissive mock validator, so supported `multipleOf`, `const` and `uniqueItems` violations bind here exactly as `pattern` does. Absence of a proven violation is not complete validity evidence when a constraint is unjudged. A proven-invalid create body skips the flow with a notice; `flowOverrides` can supply a correction. An override **fixes** a body rather than certifying one: the check runs on the merged result, so `body: {}` contributes nothing and the unsound derived body still skips the flow — with the notice that would have named it.
 
 **Request-plan limit:** the `.pipes` flow emitter cannot yet carry required/configured query baselines or enforce explicit security plans. An operation with either is blocked from flow derivation, even when its fixtures can be generated. Explicit security includes inherited declarations and anonymous `[]` or `{}` alternatives.
 

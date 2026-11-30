@@ -15,16 +15,10 @@
  * line that does not parse.
  *
  * THE PACKAGE PATH is argv[2], defaulting to ../crust/packages/site (the
- * sibling checkout). If it does not exist the script prints a LOUD
- *   SKIPPED (site package not found at <path>)
- * and exits 0. That is deliberate: the Jenkins Grammar stage runs this
- * before ops has provisioned the package mount, and a hard fail would break
- * CI for every crust PR until the mount landed — while a SILENT skip would
- * be the exact rot this repo already fought (the site drifted from crust for
- * weeks because nothing here could fail for it). A visible skip keeps the
- * pressure without holding the pipeline hostage. The same loud-skip rule
- * applies when bun-types or tsc cannot be resolved from the package: the
- * gate cannot run, says so loudly, and stays green.
+ * sibling checkout). Missing package sources, Bun type definitions or the
+ * package checkout's installed TypeScript compiler are hard failures.
+ * There is no network/compiler fallback: CI installs the pinned source
+ * checkout's frozen lockfile before running this gate.
  *
  * Fence contract (mirrors lint-docs.mjs): a fence either manages its own
  * imports (any `import` statement) or gets the prelude; `"@crust/site"`
@@ -110,10 +104,10 @@ const PRELUDE = [
   '} from "@crust/site";',
 ];
 
-function skip(reason) {
-  console.error(`\n*** SKIPPED — ${reason}`);
-  console.error("*** This is a visible skip, not a pass: the @crust/site pages were NOT type-checked.\n");
-  process.exit(0);
+function fail(reason) {
+  console.error(`lint-site-examples: FAILED\n\n${reason}`);
+  console.error("The @crust/site pages were NOT successfully type-checked.\n");
+  process.exit(1);
 }
 
 function walk(dir, out = []) {
@@ -164,7 +158,7 @@ function firstExisting(paths) {
 function main() {
   const pkg = resolve(process.argv[2] ?? join(REPO, "../crust/packages/site"));
   if (!existsSync(join(pkg, "src/index.ts"))) {
-    skip(`site package not found at ${pkg} — pass the path to a @crust/site checkout as argv`);
+    fail(`site package not found at ${pkg} — pass the path to a @crust/site checkout as argv`);
   }
 
   // 1. Extract fences, enforce the canaries.
@@ -205,13 +199,18 @@ function main() {
     join(pkg, "../../node_modules/@types/bun"),
   ]);
   if (bunTypes === null) {
-    skip(`bun-types not resolvable from ${pkg} — the package's own types need Bun globals to compile`);
+    fail(`bun-types not resolvable from ${pkg} — install the source checkout's frozen dependencies`);
+  }
+  if (!existsSync(join(bunTypes, "index.d.ts"))) {
+    fail(`Bun type entry point missing at ${join(bunTypes, "index.d.ts")}`);
   }
   const tsc = firstExisting([
     join(pkg, "../../node_modules/typescript/bin/tsc"),
     join(pkg, "node_modules/typescript/bin/tsc"),
-    join(REPO, "node_modules/typescript/bin/tsc"),
   ]);
+  if (tsc === null) {
+    fail(`local TypeScript compiler not found for ${pkg} — install the source checkout's frozen dependencies`);
+  }
 
   // 3. Type-check every fence in a temp dir (never inside either repo). The
   //    tsconfig's paths map sends "@crust/site" to the package's entry, so
@@ -263,27 +262,19 @@ function main() {
       ),
     );
 
-    const run =
-      tsc !== null
-        ? spawnSync(process.execPath, [tsc, "--noEmit", "-p", join(staging, "tsconfig.json")], {
-            encoding: "utf8",
-            cwd: pkg,
-          })
-        : spawnSync("bun", ["x", "tsc", "--noEmit", "-p", join(staging, "tsconfig.json")], {
-            encoding: "utf8",
-            cwd: pkg,
-          });
+    const run = spawnSync(process.execPath, [tsc, "--noEmit", "-p", join(staging, "tsconfig.json")], {
+      encoding: "utf8",
+      cwd: pkg,
+    });
     // No process.exit() inside the try: Node/Bun terminate immediately on
     // process.exit and never run the finally below, which would leak the
     // staging dir into /tmp on every failing run (measured: the exit-1 path
     // left its mkdtemp dir behind). The verdict is recorded and applied
     // AFTER the cleanup.
     if (run.error) {
-      // No local tsc and no bun to fetch one: the gate cannot run. Loud skip,
-      // same philosophy as the missing package path.
       report = {
-        kind: "skip",
-        text: `no tsc available (looked for ${join(pkg, "../../node_modules/typescript")} and \`bun x tsc\`): ${run.error.message}`,
+        kind: "fail",
+        text: `cannot run local TypeScript compiler ${tsc}: ${run.error.message}`,
       };
     } else if (run.status !== 0) {
       const mapped = `${run.stdout ?? ""}${run.stderr ?? ""}`
@@ -301,12 +292,7 @@ function main() {
   // exit INSIDE the try would leak the mkdtemp dir into /tmp on every red
   // run (measured — the old exit-1/exit-0 paths left their dirs behind).
   if (report !== null) {
-    if (report.kind === "skip") {
-      skip(report.text);
-    } else {
-      console.error(`lint-site-examples: FAILED\n\n${report.text}\n`);
-      process.exit(1);
-    }
+    fail(report.text);
   }
 
   const counts = files

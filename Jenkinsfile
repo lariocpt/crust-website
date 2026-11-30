@@ -89,52 +89,35 @@ pipeline {
             steps {
                 sh '''
                     set -eu
-                    # The site's code blocks are hand-copied from the crust docs with no
-                    # generation step, so they rot silently — this repo has no way to import
-                    # crust's lexer, but it can RUN the published binary: `crust --check`
-                    # parses a line without executing it (no file opened, nothing spawned),
-                    # so examples referencing :3000 or fixtures/*.json check clean here.
-                    #
-                    # Runs before Deploy on purpose: publishing an example that does not
-                    # parse is the exact failure this project has shipped before.
-                    CRUST=/srv/apps/tools/crust/latest/crust
-                    test -x "$CRUST" || { echo "crust binary not found at $CRUST"; exit 1; }
-
-                    # Grammar:site — the @crust/site pages are TypeScript examples, which
-                    # `crust --check` cannot validate, so lint-site-examples.mjs type-checks
-                    # every ```ts fence against the real package (the same bridge
-                    # packages/site/scripts/lint-docs.mjs is for the package's own docs).
-                    # OPS: provision this path as the ROOT of a crust repo checkout — the
-                    # script resolves bun-types and tsc by walking UP from
-                    # <mount>/packages/site to <mount>/node_modules (the repo's own tree;
-                    # the website's has neither), so the copy below must preserve that
-                    # nesting: /w/site-pkg becomes the repo root and the script gets
-                    # /w/site-pkg/packages/site. Same mount plane as the crust binary
-                    # above. Until it exists the script prints a LOUD "SKIPPED (site
-                    # package not found at …)" and exits 0: visible, so the gap cannot
-                    # rot unnoticed, but it does not hold every PR hostage to a mount
-                    # that is not provisioned yet.
+                    # OPS: provision a clean checkout at the shared full source pin.
+                    # A missing/stale mount is a failed prerequisite, never a green skip.
                     SITE_PKG=/srv/apps/tools/crust/repo
+                    PIN=$(cat scripts/crust-revision.txt)
+                    test "${#PIN}" -eq 40 && ! printf '%s' "$PIN" | grep -q '[^0-9a-f]' || {
+                        echo "FAIL: invalid Crust source pin"; exit 1; }
+                    test -d "$SITE_PKG/.git" || {
+                        echo "FAIL: no Crust source checkout at $SITE_PKG"; exit 1; }
+                    test "$(git -C "$SITE_PKG" rev-parse HEAD)" = "$PIN" || {
+                        echo "FAIL: Crust checkout must be at $PIN"; exit 1; }
+                    test -z "$(git -C "$SITE_PKG" status --porcelain --untracked-files=all)" || {
+                        echo "FAIL: Crust validation checkout must be clean"; exit 1; }
 
-                    # Same sibling-container shape as Build (workspace is a named volume,
-                    # so docker cp both ways — never -v "$PWD:/w").
-                    CID=$(docker create -w /w oven/bun:1 sh -c '
+                    # Preserve the source-root nesting for its locked compiler and types.
+                    # Workspace is a named volume: docker cp, never a workspace bind.
+                    CID=$(docker create -w /w oven/bun:1.4.4 sh -c '
                         set -eu
+                        cd /w/site-pkg
+                        bun install --frozen-lockfile --ignore-scripts
+                        bun build --compile src/index.ts --outfile /tmp/crust-docs-check
                         cd /w
-                        bun scripts/lint-examples.mjs /w/crust-bin
-                        # When /w/site-pkg/packages/site is absent (mount not provisioned)
-                        # the script itself prints the loud skip and exits 0 — the message
-                        # names the path it looked for.
+                        bun test scripts/lint-site-examples.test.mjs
+                        bun scripts/lint-examples.mjs /tmp/crust-docs-check
                         bun scripts/lint-site-examples.mjs /w/site-pkg/packages/site
+                        bun scripts/check-links.mjs
                     ')
                     trap 'docker rm -f "$CID" >/dev/null 2>&1 || true' EXIT
                     docker cp "$PWD/." "$CID:/w" >/dev/null
-                    docker cp "$CRUST" "$CID:/w/crust-bin" >/dev/null
-                    if test -d "$SITE_PKG"; then
-                        docker cp "$SITE_PKG" "$CID:/w/site-pkg" >/dev/null
-                    else
-                        echo "NOTE: no site package mount at $SITE_PKG — lint-site-examples will SKIP loudly"
-                    fi
+                    docker cp "$SITE_PKG" "$CID:/w/site-pkg" >/dev/null
                     docker start -a "$CID"
                 '''
             }
