@@ -15,6 +15,26 @@ Everything documented here works the same way in the **REPL**, in **one-liner mo
 
 One difference from the shell lines: the `Pipeline`, `glob`, `range`, and `read` names are crust runtime globals — they exist inside crust, not in plain `bun`. A `.ts` script that uses them runs from a crust session via `source script.ts`; a script that only imports npm packages (like the toolbox in [Common patterns](#common-patterns) below) runs fine with `bun script.ts`.
 
+## Edition boundary: user imports are project-owned
+
+**Bun-native (`crust-bun`)** and **loaded (`crust-loaded`)** run user modules
+under ordinary Bun module resolution. Install a dependency in the project
+that owns the importing `init.ts`, fixture or source file. Loaded carries a
+private pinned Bun and private site/MongoDB dependencies, but does not expose
+its whole dependency tree to user code or install a global Bun.
+
+The **compiled core and mongo** editions embed Bun, not Node. External npm
+imports with their own dependencies cannot reliably resolve outside the
+compiled bundle; global-stage discovery below does not remove that limit.
+Use native or loaded for the npm-heavy examples here. A plain Bun process
+still does not acquire Crust globals automatically.
+
+Site selection is separate from global-stage discovery: a compatible
+config-project/workspace `@crust/site` wins; a declared missing, broken or
+incompatible peer fails without fallback. Only loaded may supply a private
+site fallback when no project selection exists.
+See [editions](/docs/binary-vs-npm/) for installation and runtime requirements.
+
 ## Auto-dispatch from globals
 
 ```bash
@@ -318,7 +338,15 @@ Each repo can then ship its own `.crust/init.ts` with project-specific `crust.fn
 
 ## Not a stage: `@crust/site`
 
-One published package deliberately does **not** participate in any of the above: `@crust/site`, the site generator. It ships from the same repo and the same release tag as crust, but it is a Bun CLI and library (`bunx @crust/site build`), not a pipeline stage — it has no default export at all (the entry is named config and CLI helpers, `defineSite` and `build`), so auto-dispatch would have nothing to call it with. Install it per project (`bun add -d @crust/site`), not globally, and never expect `crust site` to do more than redirect: the compiled binary cannot import a user's `site.config.ts` from disk, so it carries only a stub that points at the package. See [the site docs](/docs/site/intro/).
+`@crust/site` is a CLI and library with named exports such as `defineSite`
+and `build`, not a default-export pipeline stage. Pin it locally for editor
+types and reproducible builds (`bun add -d --exact @crust/site@0.4.2`).
+Native and loaded execute it through `crust site build` / `crust site dev`;
+compiled core and mongo still redirect. Config, layouts and engine must
+share one canonical module instance: the private `html` brand and normal
+`BuildError instanceof` identity are not interchangeable across copies.
+Browser asset bundling remains a separate `Bun.build` operation with
+project-owned imports. See [the site docs](/docs/site/intro/).
 
 ## Related
 

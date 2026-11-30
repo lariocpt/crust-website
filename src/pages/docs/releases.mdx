@@ -1,8 +1,56 @@
 ---
 layout: ../../layouts/DocsLayout.astro
 title: Releases
-description: Crust 0.4.0 release scope, exact-version installation, and binary provenance.
+description: Crust 0.4.2 candidate scope, historical releases, exact-version installation, and provenance limits.
 ---
+
+import { isPublic, REPO_URL } from '../../lib/site';
+
+## Crust 0.4.2 — release candidate
+
+This section describes the **planned 0.4.2 release contract**, not confirmation
+that its artifacts or npm packages have been published. A green source build
+or website update does not establish release availability.
+
+- **Generator soundness:** whole-body mutation proof distinguishes proven
+  rejection, proven validity and incomplete proof. Cases can be dropped,
+  disclosed as unproven, or reduced to status-only attribution. Item-path
+  validation uses `resolveKnownPath`; CRUD reads use GET's own documented
+  paths, and only a qualifying readback asserts the returned changed value.
+  See [generated fixtures](/docs/recipes/gen-fixtures/).
+- **Four editions:** compiled core and mongo remain available distribution
+  contracts; Bun-native uses installed Bun and project dependencies, while
+  loaded carries private pinned Bun 1.4.4, the site engine and MongoDB driver
+  dependencies—not a database server. See
+  [editions and install channels](/docs/binary-vs-npm/).
+- **Project-owned site selection:** compatible project/workspace engines win.
+  Declared missing, broken or incompatible selections fail without fallback;
+  loaded's private engine is only a fallback when no project engine is selected.
+  Config, layouts and engine must share canonical module identity.
+  See [site introduction](/docs/site/intro/).
+- **Honest failures:** fixture teardown errors fail the result without hiding
+  earlier errors, strict mocks enable request validation, and failed sitemap
+  discovery is not reported as a successful crawl.
+
+Generated suites and manifests remain **generation artifacts**, not evidence
+that an application API, persistence layer or authorization policy passed.
+Review prerequisites, omissions, credentials and cleanup before execution.
+
+### Maintainer tooling and redistribution status
+
+The source checkout includes the internal `utils/validate-source-kit.ts`
+validator and `utils/source-kit/README.md`. It checks supported records and
+archive/delivery integrity locally; it is **not a Crust builtin**, a source-kit
+assembler, a rebuild runner, legal approval or a publication gate.
+
+The tracked collection at
+`packages/crust-loaded/redistribution/bun-1.4.4/README.md` is explicitly
+**incomplete and unapproved**. Collected license texts and synthetic validator
+tests do not establish complete source/relink materials, authentic rebuild
+evidence, reviewer approval or hosted source availability. Do not use the
+collection as approved redistribution input.
+
+{isPublic && <p>Maintainers: read the <a href={`${REPO_URL}/blob/aa7aff74a55a1cfc2203d69ea85e694607b56b32/utils/source-kit/README.md`}>internal validator guide</a> and <a href={`${REPO_URL}/blob/aa7aff74a55a1cfc2203d69ea85e694607b56b32/packages/crust-loaded/redistribution/bun-1.4.4/README.md`}>redistribution collection status</a> at the audited source revision.</p>}
 
 ## Crust 0.4.0
 
@@ -17,11 +65,11 @@ baselines, and whole-flow omissions **already shipped in 0.3.9**. See
 are not evidence of application execution or complete API coverage.
 
 The release includes the clean and MongoDB-bundled binaries for Linux and
-macOS on x64 and arm64, plus the matching public npm launchers. See the
-[0.4.0 release](https://github.com/lariocpt/crust/releases/tag/v0.4.0)
-and [source changelog](https://github.com/lariocpt/crust/blob/main/CHANGELOG.md).
+macOS on x64 and arm64, plus the matching public npm launchers.
 
-## Install an exact version
+{isPublic && <p>See the <a href={`${REPO_URL}/releases/tag/v0.4.0`}>0.4.0 release</a> and <a href={`${REPO_URL}/blob/main/CHANGELOG.md`}>source changelog</a>.</p>}
+
+### Install an exact 0.4.0 version
 
 Choose **one** package: both expose the same `crust` command.
 
@@ -38,7 +86,7 @@ npm install --save-dev --save-exact @lariocpt/crust-mongo@0.4.0
 
 The npm package is a launcher that verifies the matching release binary's
 published SHA-256 before use. It is not a TypeScript library.
-See [compiled binary vs npm module](/docs/binary-vs-npm/) for distribution
+See [editions and install channels](/docs/binary-vs-npm/) for distribution
 and runtime-import boundaries.
 
 After installation, inspect the executable from that project:
@@ -56,8 +104,12 @@ rather than assuming a cached executable is current.
 
 The release workflow tests the source, builds the platform variants, verifies
 compiled metadata and variant behavior, and publishes binaries before their
-npm launchers. The website separately checks command syntax, builds the public
-site, deploys it, and checks live links.
+npm launchers. Website PR and public-build gates check shell grammar through a
+compiled binary and site TypeScript examples against an exact pinned Crust
+source revision. Missing validation prerequisites fail the gate rather than
+counting as a pass. Website builds and internal links are checked separately
+from post-deployment live links; none of these establishes that an unpublished
+candidate is available to install.
 
 Those gates do not prove that an application API or database has been tested,
 that generated fixtures pass, or that an MCP host has registered the server.

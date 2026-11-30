@@ -22,6 +22,21 @@ Prefer npm? <code>{NPM_INSTALL_COMMAND}</code> — a ~4KB launcher that verifies
 published sha256 before the binary ever runs. Every release is listed on
 <a href={NPM_PAGE_URL}>the package's page</a>.
 
+That is **compiled core**, with Bun embedded, not a Node-native program.
+Choose compiled mongo for its bundled driver, **Bun-native (`crust-bun`)**
+for your own Bun plus optional project peers, or **loaded (`crust-loaded`)**
+for a self-contained directory with private pinned Bun 1.4.4, site and MongoDB
+driver dependencies. Pick only one global provider of `crust`.
+Loaded archives need no Node/npm/system Bun; the loaded npm wrapper needs
+Node >= 18, npm and `tar` at install time and never downloads at runtime.
+See [editions and install channels](/docs/binary-vs-npm/) before choosing.
+
+For site work, native and loaded run `crust site build ./site.config.ts` and
+`crust site dev ./site.config.ts`. A compatible config-project/workspace site
+package wins; declared missing/broken/incompatible selections fail without
+fallback. Loaded falls back privately only when no project selection exists.
+Pin `@crust/site` locally for editor types; compiled editions still redirect.
+
 <CodeSwitcher>
   <Fragment slot="bash">
   ```bash

@@ -24,6 +24,25 @@ const d: Diagnostic = {
 
 CLI exit codes: **0** ok/help, **1** runtime failure (a failed build prints every diagnostic on stderr and exits 1 — stdout carries no diagnostics, ever), **2** argument error. `dev` exits 130 on Ctrl-C.
 
+## Adapter failures happen before the build
+
+With **Bun-native** or **loaded** `crust site`, package selection can fail
+before the engine emits any `Diagnostic`. Check the canonical config
+project/workspace, the installed `@crust/site` version, adapter metadata,
+Bun engine requirement and CLI entry. A declared missing, broken or
+incompatible installation must fail, not use loaded's private fallback.
+No selection allows loaded's private engine; native instead asks for the
+optional project peer. Compiled core/mongo print a redirect, not a build pass.
+
+For `render.bad-value` or `render.bad-result` after combining packages,
+check that config, layouts and engine share one canonical module instance:
+the private `html` brand is intentionally not portable across copies.
+Import `BuildError` from that same instance before using `instanceof`.
+
+Loaded's private Bun and dependency tree are versioned with the distribution.
+Updating global Bun does not patch them: upgrade the whole verified loaded
+edition. Retain its integrity inventory and redistribution notices.
+
 ## The codes you will actually hit
 
 The full vocabulary is **78 codes** and lives in the package's own reference — `docs/USAGE.md` inside the installed package (`node_modules/@crust/site/docs/USAGE.md`, the *Diagnostics* section). That table is generated-against: the package's docs gate fails if a code exists in the registry but is missing from the table, or vice versa. Codes are **never repurposed or removed**. It is deliberately not duplicated here — a second hand-maintained copy is exactly the rot this project fights.

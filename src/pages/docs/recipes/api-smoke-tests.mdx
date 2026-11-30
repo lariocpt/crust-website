@@ -265,7 +265,9 @@ Violations fail the fixture with **per-field JSON-pointer paths** — every viol
     output.data/email: expected "format: does not match format 'email'", got "not-an-email"
 ```
 
-The validator is the [mock-server's](/docs/recipes/mock-server/) subset walker, so its never-invent-a-violation rule applies: unknown keywords pass, `additionalProperties: false` is not enforced, and a schema it can't judge validates successfully. Functions inside a `schema` object are never invoked — it's data, not matchers. [gen-fixtures](/docs/recipes/gen-fixtures/) emits this key automatically for any case whose expected status documents a response schema.
+The validator is the [mock-server's](/docs/recipes/mock-server/) subset walker, so its never-invent-a-violation rule applies: unknown keywords pass and a schema it can't judge validates successfully. It runs in **strict** mode here (new in 0.4.2), though — unlike the mock server, where `additionalProperties: false` is deliberately not enforced because live traffic must not fail just because a server added a field. `output.schema` is the opposite case: you declared the shape as an assertion, so a literal `additionalProperties: false` is enforced and an extra field fails the fixture with `output.data/<key>: expected "additionalProperties: unexpected property '<key>'", got <value>`. A schema that does not declare the keyword is unaffected, and composed nodes (`allOf`/`oneOf`/`anyOf`) stay exempt, exactly as under the mock's `--strict`. Functions inside a `schema` object are never invoked — it's data, not matchers. [gen-fixtures](/docs/recipes/gen-fixtures/) emits this key automatically for any case whose expected status documents a response schema.
+
+Schema-position `$ref`s are rejected, including inside schema maps with entries named `default`, `enum`, `const`, `example`, or `examples`. Those entry names do not turn a subschema into literal data. Actual literal values of those keywords may contain a `$ref` key; that is data, not a schema reference. Inline all schema references before using `output.schema`.
 
 ## Status matchers via `expectStage`
 
@@ -400,6 +402,8 @@ test-fixture 'fixtures/**/*.crust.ts' -j8 -o report.xml
 ```
 
 Report format is picked from `--out`'s extension: `.json`, `.md`, `.xml` (JUnit — one testsuite per fixture file, one testcase per run, so CI points at the exact failing iteration), anything else is plain text. With no `--out`, you get a colored folder-grouped summary on stdout.
+
+Fixture teardown is **awaited** and counts toward duration. A teardown exception makes an otherwise passing fixture an error; existing assertion or setup/request failures remain visible alongside `teardown threw: …`. Text, JSON, Markdown, and JUnit reports expose the cleanup error, the CLI exits `1`, and `--bail` stops scheduling new work (already-running fixtures may finish).
 
 Exit codes:
 

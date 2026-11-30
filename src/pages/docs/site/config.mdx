@@ -6,6 +6,18 @@ description: Every key of defineSite — site URL, content discovery, layouts, a
 
 `defineSite(config)` validates the whole config at definition time and throws a `BuildError` carrying **every** problem found (never just the first). Unknown keys at any level are errors, not ignored extras — a typo'd key that silently does nothing is a false pass. Relative paths resolve against the **config file's directory**, never the process cwd.
 
+When invoked through **Bun-native** or **loaded** `crust site`, engine selection
+also belongs to the canonical config project/workspace, including hoisted
+installs, not the caller cwd. Compatible project packages take priority;
+declared missing/broken/incompatible selections fail without a private fallback.
+Loaded may fall back only when no selection exists.
+
+Import config and layout helpers from the same canonical `@crust/site` as the
+engine. Its private `html` brand and `BuildError instanceof` identity do not
+cross module copies. Pin the authoring dependency locally for editor types.
+This runtime selection does not affect the separate browser `Bun.build`
+asset graph or make loaded's private dependencies project imports.
+
 ```ts
 // The smallest legal config: one layout, one content directory, one output.
 const config = defineSite({

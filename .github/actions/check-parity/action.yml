@@ -1,0 +1,47 @@
+name: Check Crust documentation parity
+description: Compile the pinned Crust source and validate shell and site examples.
+runs:
+  using: composite
+  steps:
+    - name: Read source pin
+      id: source
+      shell: bash
+      run: |
+        set -euo pipefail
+        revision=$(cat scripts/crust-revision.txt)
+        [[ "$revision" =~ ^[0-9a-f]{40}$ ]] || {
+          echo "FAIL: scripts/crust-revision.txt must contain one full commit SHA"
+          exit 1
+        }
+        echo "revision=$revision" >> "$GITHUB_OUTPUT"
+
+    - uses: actions/checkout@v5
+      with:
+        repository: lariocpt/crust
+        ref: ${{ steps.source.outputs.revision }}
+        path: .crust-validation
+        persist-credentials: false
+
+    - uses: oven-sh/setup-bun@v2
+      with:
+        bun-version: "1.4.4"
+
+    - name: Install pinned source toolchain and compile
+      shell: bash
+      working-directory: .crust-validation
+      run: |
+        set -euo pipefail
+        bun install --frozen-lockfile --ignore-scripts
+        bun build --compile src/index.ts --outfile "$RUNNER_TEMP/crust-docs-check"
+
+    - name: Checker regression tests
+      shell: bash
+      run: bun test scripts/lint-site-examples.test.mjs
+
+    - name: Shell examples (compiled binary)
+      shell: bash
+      run: bun scripts/lint-examples.mjs "$RUNNER_TEMP/crust-docs-check"
+
+    - name: Site TypeScript examples
+      shell: bash
+      run: bun scripts/lint-site-examples.mjs .crust-validation/packages/site

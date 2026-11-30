@@ -24,7 +24,7 @@ const sections: { title: string; links: { label: string; href: string }[] }[] = 
 			{ label: 'Pipe shorthand vs TypeScript', href: '/docs/pipes-vs-typescript/' },
 			{ label: 'HTTP result shapes', href: '/docs/http-result-shapes/' },
 			{ label: 'Contract review', href: '/docs/contract-review/' },
-			{ label: 'Compiled binary vs npm module', href: '/docs/binary-vs-npm/' },
+			{ label: 'Editions & install channels', href: '/docs/binary-vs-npm/' },
 		],
 	},
 	{
@@ -52,6 +52,7 @@ const sections: { title: string; links: { label: string; href: string }[] }[] = 
 			{ label: 'crust-logs', href: '/docs/agent-skills/logs/' },
 			{ label: 'crust-verify-web-links', href: '/docs/agent-skills/verify-web-links/' },
 			{ label: 'crust-mcp', href: '/docs/agent-skills/mcp/' },
+			{ label: 'crust-site', href: '/docs/site/intro/' },
 		],
 	},
 	{
@@ -78,7 +79,8 @@ const isActive = (href: string) => {
 ---
 
 <aside class="sidebar" aria-label="Docs navigation">
-	<nav>
+	<button class="menu-toggle" type="button" aria-expanded="false" aria-controls="docs-menu">Docs menu</button>
+	<nav id="docs-menu">
 		{
 			sections.map((section) => (
 				<div class="section">
@@ -98,9 +100,42 @@ const isActive = (href: string) => {
 	</nav>
 </aside>
 
+<script>
+	const button = document.querySelector<HTMLButtonElement>('.menu-toggle');
+	button?.addEventListener('click', () => {
+		button.setAttribute('aria-expanded', String(button.getAttribute('aria-expanded') !== 'true'));
+	});
+	if (button) button.dataset.ready = 'true';
+</script>
+
 <style>
 	.sidebar {
 		font-size: 0.95rem;
+	}
+	.menu-toggle {
+		display: none;
+	}
+	@media (max-width: 899px) {
+		.menu-toggle[data-ready="true"] {
+			display: block;
+			width: 100%;
+			padding: 0.75rem;
+			font: inherit;
+			text-align: left;
+			color: var(--fg);
+			background: var(--bg-soft);
+			border: 1px solid var(--border);
+			border-radius: 6px;
+			cursor: pointer;
+		}
+		.menu-toggle[data-ready="true"][aria-expanded="false"] + nav {
+			display: none;
+		}
+		.menu-toggle[data-ready="true"][aria-expanded="true"] + nav {
+			margin-top: 1rem;
+			max-height: 60vh;
+			overflow-y: auto;
+		}
 	}
 	.sidebar nav {
 		display: flex;

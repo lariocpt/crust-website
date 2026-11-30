@@ -1,7 +1,7 @@
 ---
 layout: ../../../layouts/DocsLayout.astro
 title: Agent skills
-description: Ten agent skills ship inside the crust binary — skills list to see them, skills install to write them into .agents/skills/ (linked into .claude/skills/ for Claude Code), grammar-lint-tested so they can't rot.
+description: Eleven agent skills ship with Crust — skills list to see them, skills install to write them into .agents/skills/ and link them for Claude Code, with grammar-checked examples.
 ---
 
 **Goal:** teach a coding agent to drive crust well — pipelines, test suites, mocks, load runs, process supervision — without pasting docs into every prompt.
@@ -13,6 +13,14 @@ cross-client location Codex, Cursor and OpenCode read — with a per-skill link 
 adopted the standard path. The guides are embedded in the crust binary itself, so
 the skills you install always match the binary you're running — no version skew
 between "what the agent was taught" and "what the shell actually parses".
+
+Compiled core/mongo, **Bun-native** and **loaded** expose the same skill
+commands. Their runtime contracts differ: native needs Bun and optional
+project peers; loaded carries private pinned Bun and site/MongoDB dependencies.
+For site work the canonical config project/workspace selects the engine,
+compatible project packages win, and declared missing/broken/incompatible
+selections fail without fallback. Loaded falls back only with no selection.
+See [editions](/docs/binary-vs-npm/) and [site](/docs/site/intro/).
 
 ## See what's embedded
 
@@ -39,13 +47,15 @@ crust-pipelines
     Compose crust pipelines — sources (range, glob, read, tail, GET, load, procs, sql), transforms (TS lambdas, filter, HTTP verbs, parallel), assertions (expect, assert), and request chaining with capture. Use when writing or debugging crust one-liners, `crust -c` scripts, .crust script files, or .pipes lines that mix HTTP, SQL, and processes.
 crust-procs
     Run and supervise dev processes with crust — procs() merges multiple long-lived commands into one pipeable stream with per-proc env, restart backoff, readiness probes (ready:), dependency ordering (after:), and process-group teardown; wait blocks until a port/URL is up. Use for dev runners ("start db, api, web in order"), readiness gating in CI, tailing multiple services, or mining merged process logs.
+crust-site
+    Build and develop fenced static sites with @crust/site. Select the native, loaded or standalone runtime; keep config, layouts and engine on one canonical module instance; respect project dependency selection and inspect build diagnostics.
 crust-verify-web-links
     Crawl a site from its sitemap and verify every link, #anchor, redirect chain, OG image and meta tag against .crust.ts fixtures. `--base-url` auto-discovers the sitemap (robots.txt → /sitemap.xml → /sitemap-index.xml), `--site-map-url` takes a local sitemap so you can check build output, `--fixtures` diffs meta. Every failure names its source page and element (structured `sources`/`meta`), and every failing run ends with an aligned fix-list. Use when link or SEO health must gate a deploy, when a built site should be checked before publishing, or when OG/meta regressions need catching.
 ```
 
-## The ten skills
+## The eleven skills
 
-All ten have a page: usage directions, worked examples, and the reasoning
+The guides below provide usage directions, worked examples, and the reasoning
 behind them. `skills install --select <name>` writes that skill into
 `./.agents/skills/` (and links it for Claude Code); the pages are for the human
 deciding which one that should be.
@@ -62,6 +72,7 @@ deciding which one that should be.
 | **[crust-logs](/docs/agent-skills/logs/)** | Run the `logs` session: one held source behind a ring buffer, every typed fragment run over the buffered past and *then* live (so side effects fire twice), `json on` for NDJSON and the silent zero it prevents, `search` and `buffer N`, and which item type each source yields. | [Log mining](/docs/recipes/log-mining/), [One dev tail](/docs/recipes/dev-tail/) |
 | **[crust-verify-web-links](/docs/agent-skills/verify-web-links/)** | Crawl a sitemap and check links, `#anchors`, redirect chains and OG images, plus meta against `.meta.crust.ts` fixtures: sitemap auto-discovery, `--site-map-url` against local build output, and the three ways a green run means nothing was checked. | [Verify web links](/docs/recipes/verify-web-links/) |
 | **[crust-mcp](/docs/agent-skills/mcp/)** | Drive crust over the Model Context Protocol: one-shot tools that run a fresh child per call (`cwd`/`env` never persist) vs lifecycle tools that hold a mock, a `procs` runner or a `logs` session open across calls; validate with `check_line` before spending a run, and read `isError` results — verbatim output, explicit zeros — as evidence. | [MCP server](/docs/mcp/) |
+| **[crust-site](/docs/site/intro/)** | Choose standalone/native/loaded execution, pin the project engine, keep module identity and interpret fenced build diagnostics; compiled editions redirect. | [Site quickstart](/docs/site/quickstart/) |
 
 ## Install
 
@@ -73,8 +84,8 @@ crust skills install --global # target ~/.agents/skills instead of ./.agents/
 ```
 
 ```text
-✔ installed 10, up-to-date 0 → /app/.agents/skills
-  linked 10 into /app/.claude/skills for Claude Code
+✔ installed 11, up-to-date 0 → /app/.agents/skills
+  linked 11 into /app/.claude/skills for Claude Code
 ```
 
 Each skill is written **once**. `.agents/skills/<name>/` holds the real file and
@@ -105,7 +116,7 @@ updating, `crust skills install` writes them to `.agents/skills/`; the old
 and leaves them be. Delete them and re-run with `--force` to turn each into a
 link.
 
-On a terminal, install is a **menu** rather than ten files appearing: one row
+On a terminal, install is a **menu** rather than eleven files appearing: one row
 per skill, its status in the directory you are about to write to — `not
 installed`, `current`, `EDITED locally` — pre-checked to everything not already
 current. Arrows or `j`/`k` move, `space` toggles, `a` toggles all, `g` switches
@@ -136,7 +147,7 @@ The install is **idempotent** — run it again and unchanged files are left alon
 links included:
 
 ```text
-✔ 10 skills already current → /app/.agents/skills
+✔ 11 skills already current → /app/.agents/skills
 ```
 
 And it's **respectful of your edits**. If you've customized an installed skill

@@ -1,126 +1,176 @@
 ---
 layout: ../../layouts/DocsLayout.astro
-title: Compiled binary vs npm module
-description: Why the npm package is a 4KB launcher rather than the tool itself — what each install channel actually puts on disk, how the binary is verified before it runs, and which one to use where.
+title: Editions and install channels
+description: Choose compiled core, compiled mongo, Bun-native or loaded — runtime requirements, project imports, site selection and verified installation.
 ---
 
 import InstallBlock from '../../components/InstallBlock.astro';
 import { isPublic, NPM_INSTALL_COMMAND, CLONE_COMMAND, NPM_PAGE_URL } from '../../lib/site';
 
-crust ships as **one compiled binary**. The npm package is not a second implementation of it — it is a small launcher that fetches and verifies that same binary.
+Crust has four editions sharing the same CLI. Choose **one global provider**
+of `crust`; installing multiple providers globally conflicts. The compiled
+core is still the small-dependency default. **Bun-native** and **loaded** are
+the choices for user modules that import project npm dependencies.
 
-Both channels end up running byte-identical code. The difference is how it gets onto the machine.
+## Choose an edition
 
-## The two channels
+| Edition | Package | Runtime | Site and MongoDB |
+|---|---|---|---|
+| Compiled core | `@lariocpt/crust` (LAN: `crust`) | Embedded Bun; no system Bun or Node at execution | Site redirects; MongoDB points to an edition with a driver |
+| Compiled mongo | `@lariocpt/crust-mongo` | Embedded Bun, with the official driver statically bundled | Site redirects; `mongo` works with a reachable database |
+| Bun-native | `@lariocpt/crust-bun` | Your installed Bun, not Node | Optional compatible project peers `@crust/site` and `mongodb`; missing peers produce actionable errors |
+| Loaded | `@lariocpt/crust-loaded` or a platform archive | Private, pinned **Bun 1.4.4** inside a self-contained directory | Private site engine and complete required MongoDB driver dependency tree; compatible project site takes priority |
+
+**None is a Node-native implementation.** Node can install a launcher without
+being the runtime that executes Crust. A bundled MongoDB *driver* is not a
+database server: supply your own approved database and credentials.
+
+Native uses the supported Bun engine range declared by its package. Loaded
+does not replace, upgrade or add a global Bun, does not change your runtime
+`PATH`, and uses its private executable for managed children. Its private
+dependencies are not a global `node_modules` or a general-purpose import map.
+
+## Install compiled core
 
 <InstallBlock />
 
 <InstallBlock command={NPM_INSTALL_COMMAND} label="npm install" />
 
-| | Curl installer | npm package |
+| | Curl installer | Compiled npm launcher |
 |---|---|---|
-| What you download | the binary itself | a ~4KB launcher |
-| Where it lands | `~/.local/bin/crust` | npm's global bin, binary cached under `~/.cache/crust` |
-| Needs Node/npm | no | yes |
-| Needs Bun | no | no |
-| Fetches on first run | no | yes — the binary |
+| Download | Compiled binary | Small launcher, then the same binary |
+| Destination | `~/.local/bin/crust` by default | npm bin; verified binary cached under `~/.cache/crust` |
+| Node/npm needed | No | For installation and the launcher |
+| System Bun needed | No | No |
+| First execution | Already installed | May download the binary if not cached |
 
-Every version, release and the launcher's source are listed on
-<a href={NPM_PAGE_URL}>the package's page</a>.
+Every release is listed on <a href={NPM_PAGE_URL}>the package's page</a>.
+A compiled executable is roughly 90 MB because it embeds Bun. It is not a
+plain JavaScript module exposed as a `crust/…` library.
 
-## Why the npm package isn't the binary
+The compiled channels fetch the published SHA256, stream to a temporary file,
+reject mismatches, then make the verified binary executable and rename it into
+place. There is no integrity-bypass flag. The public launcher resolves release
+assets; the LAN launcher resolves the LAN artifact plane. `crust.source`
+records that choice, with `CRUST_SOURCE` as an explicit override.
 
-`bun build --compile` produces a self-contained executable of roughly **90MB** — it embeds the Bun runtime, so there is nothing to install alongside it.
+Compiled launchers retain a **lazy first-run download** when install scripts
+are disabled. Their postinstall is an optional fast path, not the only route
+to a usable executable. The install manifest is version-aware, so an outdated
+cache entry does not silently shadow a newer requested package version.
 
-Publishing that to npm would mean ~90MB per version in the registry, and it would hard-lock the package to a single platform. Instead the binary is published **once** per release to GitHub Releases, and every install route resolves that one artifact.
+## Install native or loaded
 
-So the npm package contains a launcher that, on first use, works out your platform, downloads the matching release asset, and hands over. Subsequent runs are a straight exec.
+Use your plane's registry and choose just one provider:
 
-## The verification path is the same either way
+<InstallBlock
+  command={isPublic ? 'npm i -g @lariocpt/crust-bun' : 'npm i -g @lariocpt/crust-bun --registry https://npm.in.drlario.org'}
+  label="Bun-native (requires Bun)"
+/>
 
-This is the part worth caring about. Both channels **verify a published sha256 before the file is ever executable**:
+<InstallBlock
+  command={isPublic ? 'npm i -g @lariocpt/crust-loaded' : 'npm i -g @lariocpt/crust-loaded --registry https://npm.in.drlario.org'}
+  label="Loaded (private Bun)"
+/>
 
-1. Fetch `SHA256SUMS` from the release.
-2. Stream the binary to a temporary file, hashing as it goes.
-3. Compare. On mismatch, delete and fail.
-4. Only then `chmod` and rename into place.
+These commands describe the edition release contract; availability depends
+on that channel having published its matching artifacts and packages.
+A checkout or a documentation update alone does not make a release available.
 
-A truncated or tampered download never becomes an executable file on disk, not even briefly. Neither channel has a flag to skip that check.
+**Loaded archive:** obtain the archive for the exact release, platform and
+architecture from your artifact plane, verify its published SHA256 before
+extraction, and keep the directory intact. Run its `bin/crust`. Direct archive
+use requires **no Node, npm or system Bun**. The shell launcher still needs
+the platform shell utilities it invokes; this is not an OS-free image.
 
-## Why the launcher fetches lazily
+**Loaded npm wrapper:** installation requires **Node >= 18, npm and system
+`tar`**. It downloads only at installation time. If install scripts were
+disabled, run `node /ABS/PATH/to/@lariocpt/crust-loaded/lib/loaded-install.mjs` explicitly
+at the installed package location. The `crust` wrapper never repairs itself by
+downloading a runtime at execution time and never falls back to a system Bun.
 
-npm 12 blocks install scripts by default. A package that only fetched its binary in a `postinstall` would install "successfully" and then be unable to run.
+Loaded installation verifies the outer archive hash, rejects unsafe archive
+entries, then verifies `versions.json`: exact identity, pinned runtime,
+complete file inventory and individual hashes. Only a fully verified staging
+tree can become the current immutable version. A failed or tampered update
+leaves the previous current version selected.
 
-So the fetch happens on first invocation, and the postinstall is only a fast path for environments that still permit scripts. The cost is that the very first `crust` command pays the download; the benefit is that `npm i -g` works under any script policy.
+Loaded archives include package versions, integrity inventory and license
+notices. Redistribution also requires reviewed Bun and third-party license,
+security and source-provision materials; a locally successful build is **not**
+proof of legal approval or release readiness. Publish artifacts before their
+launchers, and dependencies before dependent editions, on both planes.
 
-## What the postinstall asks
+## Project imports and optional peers
 
-Where the postinstall does run, it asks one question: whether to install the
-[agent skills](/docs/agent-skills/) into `.agents/skills/` in the project you are
-installing into (`INIT_CWD`, not `node_modules/crust`). Answering yes hands the
-terminal to `crust skills install`, so the picker — not the installer — decides
-which skills land where. It does not ask if crust skills already sit under
-either `.agents/skills/` or the older `.claude/skills/`.
+Under native and loaded, user-owned `init.ts`, fixtures and source modules
+resolve dependencies from their own project locations using Bun's normal
+module resolution. Install those dependencies next to the importing project,
+not in the loaded private tree. Loading user code is real execution, not a
+sandbox.
 
-It stays silent when there is nobody to ask (`CI`, or stdin/stdout not a
-terminal), when there is no project to write into (a global install, or crust
-pulled in as someone's dependency), and once crust skills are already in the
-project. `CRUST_NO_SKILLS=1` stops the question permanently. Every failure path
-resolves to *declined* with exit `0`: a postinstall that fails takes the whole
-`npm install` with it, and not wanting to answer a question is not a reason to
-refuse a package.
+Under **compiled core and mongo**, do not rely on external bare npm imports:
+packages with their own dependencies cannot reliably resolve outside the
+compiled bundle. Relative modules and Bun builtins remain useful; the mongo
+variant's bundled driver supports the builtin, not arbitrary user imports.
+Global package-stage discovery does not remove this compiled-runtime limit.
 
-Because the fetch is lazy, an environment that blocks install scripts never sees
-the question either — run `crust skills install` yourself once the binary has
-landed.
-
-## Which to use
-
-**Use the curl installer** for a workstation, a CI image, or any machine where you don't want a Node toolchain involved. It is the shortest path: one file, on your PATH, no runtime dependencies.
-
-**Use the npm package** when crust belongs to a project rather than a machine — a `devDependency` that pins the version your test suite expects, or a repo where teammates already run `npm i` and shouldn't need a separate step.
-
-**Build from source** on any platform the releases don't cover:
-
-{isPublic && <InstallBlock command={CLONE_COMMAND} label="Clone and build" />}
-
-Prebuilt binaries cover linux and macOS on x64 and arm64. The Linux builds are glibc; on musl (Alpine) the installer refuses up front and points here rather than letting you install something that won't run.
-
-Two binaries ship per platform: the clean default (zero runtime dependencies) and the **mongo variant** (`crust-<platform>-<arch>-mongo`), which statically bundles the MongoDB driver because a compiled binary cannot load an npm package with dependencies at runtime. The npm channels are `@lariocpt/crust` and `@lariocpt/crust-mongo`; both install the same `crust` command, so pick one — installing both globally conflicts by design.
-
-## Which binary a launcher resolves
-
-The npm package carries a `crust.source` field naming the artifact plane it was published for, overridable at runtime:
+For native, install optional peers in the project that needs them. For
+reproducible site authoring, pin a compatible site version locally:
 
 ```bash
-CRUST_SOURCE=github npm i -g @lariocpt/crust
+bun add -d --exact @crust/site@0.4.2
+bun add mongodb
 ```
 
-The public package resolves GitHub Releases. The mechanism exists because crust is also published to a private LAN artifact plane, and one launcher serves both — the download-and-verify path is shared, so the integrity guarantee doesn't depend on which plane you're on.
+The site package is also a separate Bun CLI and library; it is **not** an
+auto-dispatched pipeline stage.
 
-The install manifest records the package version it was written for, so after a version bump a stale one is a cache miss — re-resolve, re-verify sha256, rewrite — instead of shadowing the new release until a human deletes the file by hand. Manifests from older launcher releases lack the field and are accepted on a core-version match, so upgrading costs at most one re-verification.
+## Site selection is project-owned
 
-## Fixtures cannot import npm packages
+`crust site build /ABS/project/site.config.ts` and `crust site dev` execute
+with native or loaded; compiled editions retain an actionable redirect.
+Selection starts from the **canonical config path and its owning project or
+workspace**, including valid hoisted installations, not whichever directory
+the caller happens to occupy.
 
-One consequence of shipping a compiled binary is worth knowing before you write fixtures: **the binary cannot resolve npm modules at runtime.**
+- An installed compatible project `@crust/site` wins over loaded's private copy.
+- A declared but missing, broken or incompatible project selection is an error:
+  **never silently fall back**.
+- Loaded may use its private engine only when the project has made no selection.
+- Native has no private engine; install its optional peer when needed.
 
-A `.crust.ts` fixture may import only relative modules and Bun builtins — for example, use `Bun.SQL`, `Bun.file`, or Web Crypto's `crypto.subtle`. That is a hard constraint of the compiled artifact, not a policy choice, and it's why the fixture format leans on the runtime's standard APIs.
+The current adapter requires compatible `@crust/site` **^0.4.2**, adapter
+version **1**, a supported Bun engine and a valid CLI entry. Use the same
+canonical module instance for config, layouts and engine: `html` carries a
+private brand and `BuildError` uses normal `instanceof` identity. A second
+engine copy is not interchangeable merely because its version string matches.
+Pin the project dependency for editor types even when loaded supplies a
+fallback engine. Browser asset bundling remains a separate `Bun.build` step;
+the runtime bridge does not expose loaded's private dependency tree to it.
 
-(Globally installed npm packages are a different matter — crust can dispatch to them as pipeline stages. See [npm packages](/docs/npm-packages/).)
+See [site introduction](/docs/site/intro/) for the complete authoring workflow.
 
-## The one thing that is never in the binary: `@crust/site`
+## Skills and supported platforms
 
-The same compiled-artifact wall has one product-level consequence: **the site generator is not part of the crust binary, in any variant.** `@crust/site` ships as a plain npm package run under Bun (`bunx @crust/site build`), because a site is built from files that must be imported from disk at run time — your `site.config.ts`, your layouts — and a compiled binary cannot resolve those imports. The binary carries only a `site` redirect stub: `crust site build` prints the redirect and exits 1, never a silent 0.
+Every edition exposes `crust skills list` and `crust skills install`.
+Install project skills deliberately, review their diff after upgrades, and use
+`--force` only when you intend to replace edited copies. The compiled npm
+postinstall may offer the interactive skill picker in a local terminal;
+CI/global/dependency installs do not prompt. `CRUST_NO_SKILLS=1` suppresses
+that optional question. Explicit `crust skills install` works independently
+of the prompt.
 
-Two honesty notes that follow from this split:
+Release artifacts cover Linux/glibc and macOS on x64 and arm64. Do not treat a
+Linux/glibc artifact as an Alpine/musl artifact. The standalone `@crust/site`
+package also supports Windows under Bun; that does not imply Windows support
+for the complete loaded distribution.
 
-- **Windows.** The crust binary stays linux/darwin-only, but `@crust/site` **does** support Windows under plain `bun`/`bunx` — its CI runs the suite on `windows-latest`. "No Windows binary" has never been true of the whole crust family, and this is the half people miss.
-- **No shared runtime.** Installing crust does not install the site generator, and vice versa. They ship from the same repo and the same release tag, but they are independent packages with independent versions.
-
-See [the site docs](/docs/site/intro/) for the generator itself.
+{isPublic && <InstallBlock command={CLONE_COMMAND} label="Clone and build core" />}
 
 ## Related
 
-- [npm packages](/docs/npm-packages/) — using installed packages as pipeline stages.
-- [@crust/site — intro](/docs/site/intro/) — the site generator: npm/Bun-only, never in the binary.
-- [Quickstart](/docs/quickstart/) — install and first commands.
+- [npm packages](/docs/npm-packages/) — package stages and user imports.
+- [@crust/site](/docs/site/intro/) — native, loaded and standalone routes.
+- [DB drivers](/docs/db-drivers/) — drivers versus database servers.
+- [Quickstart](/docs/quickstart/) — first commands.

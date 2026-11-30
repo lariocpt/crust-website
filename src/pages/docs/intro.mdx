@@ -1,7 +1,7 @@
 ---
 layout: ../../layouts/DocsLayout.astro
 title: Intro
-description: Crust is the whole test stack baked into one Bun binary. Bash and TypeScript are equal citizens on the same pipeline.
+description: Crust is the Bun-powered test stack in compiled, native and loaded editions. Bash and TypeScript are equal citizens on the same pipeline.
 ---
 
 import InstallBlock from '../../components/InstallBlock.astro';
@@ -135,6 +135,14 @@ Both languages are tools. Bash wins for **launching processes and piping bytes**
 ## Install
 
 <InstallBlock />
+
+This installs **compiled core** with Bun embedded. The **Bun-native**
+`crust-bun` edition runs on your Bun and optional project peers; **loaded**
+`crust-loaded` carries private pinned Bun 1.4.4, site and MongoDB driver
+dependencies. All expose `crust`, so choose one global provider.
+Native and loaded support project npm imports and actual `crust site`
+build/dev commands; compiled editions retain the site redirect.
+[Compare editions and installation requirements](/docs/binary-vs-npm/).
 
 A **mongo variant** of the binary exists for the `mongo` builtin — same
 command, driver bundled (`bash -s -- crust-mongo` on the installer, or
