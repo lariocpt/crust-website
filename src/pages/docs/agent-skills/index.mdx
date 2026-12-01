@@ -48,7 +48,7 @@ crust-pipelines
 crust-procs
     Run and supervise dev processes with crust — procs() merges multiple long-lived commands into one pipeable stream with per-proc env, restart backoff, readiness probes (ready:), dependency ordering (after:), and process-group teardown; wait blocks until a port/URL is up. Use for dev runners ("start db, api, web in order"), readiness gating in CI, tailing multiple services, or mining merged process logs.
 crust-site
-    Build and develop fenced static sites with @crust/site. Select the native, loaded or standalone runtime; keep config, layouts and engine on one canonical module instance; respect project dependency selection and inspect build diagnostics.
+    Build and develop fenced static sites with @lariocpt/crust-site. Select the native, loaded or standalone runtime; keep config, layouts and engine on one canonical module instance; respect project dependency selection and inspect build diagnostics.
 crust-verify-web-links
     Crawl a site from its sitemap and verify every link, #anchor, redirect chain, OG image and meta tag against .crust.ts fixtures. `--base-url` auto-discovers the sitemap (robots.txt → /sitemap.xml → /sitemap-index.xml), `--site-map-url` takes a local sitemap so you can check build output, `--fixtures` diffs meta. Every failure names its source page and element (structured `sources`/`meta`), and every failing run ends with an aligned fix-list. Use when link or SEO health must gate a deploy, when a built site should be checked before publishing, or when OG/meta regressions need catching.
 ```

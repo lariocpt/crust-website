@@ -18,7 +18,7 @@ the choices for user modules that import project npm dependencies.
 |---|---|---|---|
 | Compiled core | `@lariocpt/crust` (LAN: `crust`) | Embedded Bun; no system Bun or Node at execution | Site redirects; MongoDB points to an edition with a driver |
 | Compiled mongo | `@lariocpt/crust-mongo` | Embedded Bun, with the official driver statically bundled | Site redirects; `mongo` works with a reachable database |
-| Bun-native | `@lariocpt/crust-bun` | Your installed Bun, not Node | Optional compatible project peers `@crust/site` and `mongodb`; missing peers produce actionable errors |
+| Bun-native | `@lariocpt/crust-bun` | Your installed Bun, not Node | Optional compatible project peers `@lariocpt/crust-site` and `mongodb`; missing peers produce actionable errors |
 | Loaded | `@lariocpt/crust-loaded` or a platform archive | Private, pinned **Bun 1.4.4** inside a self-contained directory | Private site engine and complete required MongoDB driver dependency tree; compatible project site takes priority |
 
 **None is a Node-native implementation.** Node can install a launcher without
@@ -130,7 +130,7 @@ is available. For reproducible site authoring, pin an available compatible
 site version locally:
 
 ```bash
-bun add -d --exact @crust/site@0.4.2
+bun add -d --exact @lariocpt/crust-site@0.4.2
 bun add mongodb
 ```
 
@@ -145,13 +145,13 @@ Selection starts from the **canonical config path and its owning project or
 workspace**, including valid hoisted installations, not whichever directory
 the caller happens to occupy.
 
-- An installed compatible project `@crust/site` wins over loaded's private copy.
+- An installed compatible project `@lariocpt/crust-site` wins over loaded's private copy.
 - A declared but missing, broken or incompatible project selection is an error:
   **never silently fall back**.
 - Loaded may use its private engine only when the project has made no selection.
 - Native has no private engine; install its optional peer when needed.
 
-The current adapter requires compatible `@crust/site` **^0.4.2**, adapter
+The current adapter requires compatible `@lariocpt/crust-site` **^0.4.2**, adapter
 version **1**, a supported Bun engine and a valid CLI entry. Use the same
 canonical module instance for config, layouts and engine: `html` carries a
 private brand and `BuildError` uses normal `instanceof` identity. A second
@@ -173,7 +173,7 @@ that optional question. Explicit `crust skills install` works independently
 of the prompt.
 
 Release artifacts cover Linux/glibc and macOS on x64 and arm64. Do not treat a
-Linux/glibc artifact as an Alpine/musl artifact. The standalone `@crust/site`
+Linux/glibc artifact as an Alpine/musl artifact. The standalone `@lariocpt/crust-site`
 package also supports Windows under Bun; that does not imply Windows support
 for the complete loaded distribution.
 
@@ -182,6 +182,6 @@ for the complete loaded distribution.
 ## Related
 
 - [npm packages](/docs/npm-packages/) — package stages and user imports.
-- [@crust/site](/docs/site/intro/) — native, loaded and standalone routes.
+- [@lariocpt/crust-site](/docs/site/intro/) — native, loaded and standalone routes.
 - [DB drivers](/docs/db-drivers/) — drivers versus database servers.
 - [Quickstart](/docs/quickstart/) — first commands.

@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * The @crust/site docs gate for THIS site — the TypeScript analogue of
+ * The @lariocpt/crust-site docs gate for THIS site — the TypeScript analogue of
  * lint-examples.mjs.
  *
  * lint-examples.mjs validates the site's crust lines by RUNNING the crust
- * binary (`crust --check`). That bridge cannot help with the @crust/site
+ * binary (`crust --check`). That bridge cannot help with the @lariocpt/crust-site
  * pages: their examples are TypeScript, not crust lines. The bridge here is
  * the compiler: every ```ts fence under src/pages/docs/site/ is extracted,
  * wrapped with a standard prelude (the package's public surface), and
@@ -21,7 +21,7 @@
  * checkout's frozen lockfile before running this gate.
  *
  * Fence contract (mirrors lint-docs.mjs): a fence either manages its own
- * imports (any `import` statement) or gets the prelude; `"@crust/site"`
+ * imports (any `import` statement) or gets the prelude; `"@lariocpt/crust-site"`
  * resolves through the generated tsconfig's paths map to <pkg>/src/index.ts,
  * so fences read exactly as a user's files do. A per-file fence-count canary
  * (docs-lint.test.ts's minLines pattern) makes a scanner that silently stops
@@ -82,7 +82,7 @@ const PRELUDE = [
   "  BuildError,",
   "  DiagnosticCodes,",
   "  sortDiagnostics,",
-  '} from "@crust/site";',
+  '} from "@lariocpt/crust-site";',
   "import type {",
   "  BuildOptions,",
   "  BuildPage,",
@@ -101,12 +101,12 @@ const PRELUDE = [
   "  Severity,",
   "  Site,",
   "  SiteConfig,",
-  '} from "@crust/site";',
+  '} from "@lariocpt/crust-site";',
 ];
 
 function fail(reason) {
   console.error(`lint-site-examples: FAILED\n\n${reason}`);
-  console.error("The @crust/site pages were NOT successfully type-checked.\n");
+  console.error("The @lariocpt/crust-site pages were NOT successfully type-checked.\n");
   process.exit(1);
 }
 
@@ -158,7 +158,7 @@ function firstExisting(paths) {
 function main() {
   const pkg = resolve(process.argv[2] ?? join(REPO, "../crust/packages/site"));
   if (!existsSync(join(pkg, "src/index.ts"))) {
-    fail(`site package not found at ${pkg} — pass the path to a @crust/site checkout as argv`);
+    fail(`site package not found at ${pkg} — pass the path to a @lariocpt/crust-site checkout as argv`);
   }
 
   // 1. Extract fences, enforce the canaries.
@@ -213,7 +213,7 @@ function main() {
   }
 
   // 3. Type-check every fence in a temp dir (never inside either repo). The
-  //    tsconfig's paths map sends "@crust/site" to the package's entry, so
+  //    tsconfig's paths map sends "@lariocpt/crust-site" to the package's entry, so
   //    fences import exactly what a user's files do.
   const staging = mkdtempSync(join(tmpdir(), "crust-site-docs-"));
   let report = null; // the verdict, applied only AFTER the finally cleanup
@@ -252,7 +252,7 @@ function main() {
             // package's node_modules walk-up and `types` would not find it.
             types: [],
             baseUrl: pkg,
-            paths: { "@crust/site": ["src/index.ts"] },
+            paths: { "@lariocpt/crust-site": ["src/index.ts"] },
           },
           files: [join(bunTypes, "index.d.ts")],
           include: ["*.ts"],

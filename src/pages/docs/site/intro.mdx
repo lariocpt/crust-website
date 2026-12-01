@@ -1,10 +1,10 @@
 ---
 layout: ../../../layouts/DocsLayout.astro
-title: "@crust/site — intro"
+title: "@lariocpt/crust-site — intro"
 description: The fenced static-site compiler — standalone under Bun, or through native and loaded Crust with strict project-owned engine selection.
 ---
 
-`@crust/site` is the crust site generator: a static-site compiler with a
+`@lariocpt/crust-site` is the crust site generator: a static-site compiler with a
 **fenced template API**, strict content validation, content-hashed assets and
 a publish swap that preserves your last good build. Interpolated values are
 escaped and range-tracked; crossing a script, comment or attribute boundary
@@ -14,7 +14,7 @@ It remains an independently versioned Bun package and library. Native and
 loaded Crust now offer a `site` adapter; compiled core and compiled mongo
 still carry only a redirect.
 
-The optional `@crust/site` peer is published separately. Publishing
+The optional `@lariocpt/crust-site` peer is published separately. Publishing
 `@lariocpt/crust-bun` neither publishes nor auto-installs it, and does not
 guarantee that a matching site version is available. Install an available
 compatible version deliberately in the site project.
@@ -23,7 +23,7 @@ compatible version deliberately in the site project.
 
 | Route | Runtime and engine |
 |---|---|
-| Standalone `@crust/site` | Your Bun >= 1.4 and the locally installed package |
+| Standalone `@lariocpt/crust-site` | Your Bun >= 1.4 and the locally installed package |
 | `crust-bun` / native `crust site` | Your supported Bun and a compatible optional project site peer |
 | `crust-loaded` / loaded `crust site` | Private pinned Bun 1.4.4; compatible project engine first, private fallback only when no project selection exists |
 
@@ -37,9 +37,9 @@ Choose only one global provider of the `crust` command.
 Install a compatible version in the site project, including for editor types:
 
 ```bash
-bun add -d --exact @crust/site@0.4.2
-bunx --no-install @crust/site build
-bunx --no-install @crust/site dev
+bun add -d --exact @lariocpt/crust-site@0.4.2
+bunx --no-install @lariocpt/crust-site build
+bunx --no-install @lariocpt/crust-site dev
 ```
 
 For native or loaded, use the same config through the adapter:
@@ -70,14 +70,14 @@ owning project/workspace, including a valid hoisted installation. It does
 3. Loaded's private engine is a fallback only when there is no project selection.
    Native instead reports how to install the missing optional peer.
 
-The current adapter requires `@crust/site` **^0.4.2**, site adapter version
+The current adapter requires `@lariocpt/crust-site` **^0.4.2**, site adapter version
 **1**, a compatible Bun engine and a valid CLI entry. Repair the selected
 project dependency instead of deleting a declaration to suppress an error.
 
 ## One module identity
 
 Import `defineSite`, `html`, `BuildError` and layout types from the same
-project-owned `@crust/site`. Config, layouts and engine must use one canonical
+project-owned `@lariocpt/crust-site`. Config, layouts and engine must use one canonical
 module instance. The `html` brand is intentionally private; it is not a
 cross-copy `Symbol.for` token. `BuildError` keeps normal `instanceof` behavior.
 An `Html` value produced by another engine copy can therefore be rejected
@@ -117,5 +117,5 @@ the adapter compatibility metadata checked before Crust invokes the CLI.
 - [Diagnostics](/docs/site/diagnostics/) — failures and diagnostic codes.
 
 The canonical full reference is `docs/USAGE.md` inside the package, installed
-at `node_modules/@crust/site/docs/USAGE.md`. These pages are a curated mirror;
+at `node_modules/@lariocpt/crust-site/docs/USAGE.md`. These pages are a curated mirror;
 their TypeScript examples are checked against the package public types in CI.

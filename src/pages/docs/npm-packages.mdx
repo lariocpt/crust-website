@@ -30,7 +30,7 @@ Use native or loaded for the npm-heavy examples here. A plain Bun process
 still does not acquire Crust globals automatically.
 
 Site selection is separate from global-stage discovery: a compatible
-config-project/workspace `@crust/site` wins; a declared missing, broken or
+config-project/workspace `@lariocpt/crust-site` wins; a declared missing, broken or
 incompatible peer fails without fallback. Only loaded may supply a private
 site fallback when no project selection exists.
 See [editions](/docs/binary-vs-npm/) for installation and runtime requirements.
@@ -336,11 +336,11 @@ crust.onBeforeStart = async () => {
 
 Each repo can then ship its own `.crust/init.ts` with project-specific `crust.fn` calls.
 
-## Not a stage: `@crust/site`
+## Not a stage: `@lariocpt/crust-site`
 
-`@crust/site` is a CLI and library with named exports such as `defineSite`
+`@lariocpt/crust-site` is a CLI and library with named exports such as `defineSite`
 and `build`, not a default-export pipeline stage. Pin it locally for editor
-types and reproducible builds (`bun add -d --exact @crust/site@0.4.2`).
+types and reproducible builds (`bun add -d --exact @lariocpt/crust-site@0.4.2`).
 Native and loaded execute it through `crust site build` / `crust site dev`;
 compiled core and mongo still redirect. Config, layouts and engine must
 share one canonical module instance: the private `html` brand and normal

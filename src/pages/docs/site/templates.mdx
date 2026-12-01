@@ -1,6 +1,6 @@
 ---
 layout: ../../../layouts/DocsLayout.astro
-title: "@crust/site — templates and the safety model"
+title: "@lariocpt/crust-site — templates and the safety model"
 description: The html tagged template — one escape function, the value-range fence, the url() allowlist, and exactly what a layout context gives you.
 ---
 
@@ -8,7 +8,7 @@ Layouts build documents with the `html` tagged template. A tagged template canno
 
 ## Module identity is part of the fence
 
-Use one canonical `@crust/site` instance for config, layouts and engine.
+Use one canonical `@lariocpt/crust-site` instance for config, layouts and engine.
 `Html` uses a private module brand, not `Symbol.for`: a value from another
 copy is not trusted merely because it has the same shape or version.
 `BuildError` also preserves ordinary `instanceof` identity.
