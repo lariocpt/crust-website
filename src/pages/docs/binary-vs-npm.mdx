@@ -1,13 +1,13 @@
 ---
 layout: ../../layouts/DocsLayout.astro
 title: Editions and install channels
-description: Choose compiled core, compiled mongo, Bun-native or loaded — runtime requirements, project imports, site selection and verified installation.
+description: Choose core, Bun-native or loaded, with historical Mongo support — runtime requirements, migration and verified installation.
 ---
 
 import InstallBlock from '../../components/InstallBlock.astro';
 import { isPublic, NPM_INSTALL_COMMAND, CLONE_COMMAND, NPM_PAGE_URL } from '../../lib/site';
 
-Crust has four editions sharing the same CLI. Choose **one global provider**
+Crust editions share the same CLI. Choose **one global provider**
 of `crust`; installing multiple providers globally conflicts. The compiled
 core is still the small-dependency default. **Bun-native** and **loaded** are
 the choices for user modules that import project npm dependencies.
@@ -17,7 +17,7 @@ the choices for user modules that import project npm dependencies.
 | Edition | Package | Runtime | Site and MongoDB |
 |---|---|---|---|
 | Compiled core | `@lariocpt/crust` (LAN: `crust`) | Embedded Bun; no system Bun or Node at execution | Site redirects; MongoDB points to an edition with a driver |
-| Compiled mongo | `@lariocpt/crust-mongo` | Embedded Bun, with the official driver statically bundled | Site redirects; `mongo` works with a reachable database |
+| Compiled mongo (historical; retirement planned) | `@lariocpt/crust-mongo` | Embedded Bun, with the official driver statically bundled | Site redirects; `mongo` works with a reachable database |
 | Bun-native | `@lariocpt/crust-bun` | Your installed Bun, not Node | Optional compatible project peers `@lariocpt/crust-site` and `mongodb`; missing peers produce actionable errors |
 | Loaded | `@lariocpt/crust-loaded` or a platform archive | Private, pinned **Bun 1.4.4** inside a self-contained directory | Private site engine and complete required MongoDB driver dependency tree; compatible project site takes priority |
 
@@ -29,6 +29,41 @@ Native uses the supported Bun engine range declared by its package. Loaded
 does not replace, upgrade or add a global Bun, does not change your runtime
 `PATH`, and uses its private executable for managed children. Its private
 dependencies are not a global `node_modules` or a general-purpose import map.
+
+## Mongo retirement and migration
+
+[Crust PR #93](https://github.com/lariocpt/crust/pull/93) prepares future
+releases to stop producing separate Mongo binaries and npm launchers.
+Loaded is the intended batteries-included successor. This is a rollout policy,
+not a claim that loaded is already publicly available or that the Mongo
+package has been deprecated in a registry.
+
+Historical Mongo versions, release assets and installer support are retained.
+For a historical installation, select an exact release that contains the
+Mongo asset and its checksum: pass `crust-mongo --version` followed by that
+historical tag to `install.sh`, or set `CRUST_VERSION` to that tag.
+The installer change in PR #93 rejects unversioned and explicit `latest`
+Mongo requests before downloading; it does not silently substitute loaded.
+Until that change ships, the old latest-based route is not a reliable way to
+select a historical Mongo release. Core installation still defaults to latest.
+
+Before migrating:
+
+1. Verify that the intended loaded version and matching platform archive are
+   published in your channel. Website documentation and green source CI alone
+   do not establish installability or redistribution approval.
+2. Record the current Mongo version and installation route. Preserve any
+   project configuration and keep the historical release available for rollback.
+3. Remove the old global npm provider before installing loaded globally.
+   Both expose `crust`; do not force an executable overwrite. For direct
+   archives, verify the new directory before switching your executable link.
+4. Verify `crust --version`, `crust --build-info`, Mongo connectivity to your
+   own database, and any site build/dev workflows before adopting the new edition.
+
+Registry deprecation and updated core redirects should follow successful
+public installation verification and explicit maintainer authorization, not
+precede them. Existing redirects are not proof that a new Mongo edition exists.
+Loaded includes the MongoDB driver, **not a database server**.
 
 ## Install compiled core
 
