@@ -1,6 +1,6 @@
 ---
 layout: ../../../layouts/DocsLayout.astro
-title: "@crust/site — configuration"
+title: "@lariocpt/crust-site — configuration"
 description: Every key of defineSite — site URL, content discovery, layouts, assets, output — plus routing rules and the normative URL ↔ file table.
 ---
 
@@ -12,7 +12,7 @@ installs, not the caller cwd. Compatible project packages take priority;
 declared missing/broken/incompatible selections fail without a private fallback.
 Loaded may fall back only when no selection exists.
 
-Import config and layout helpers from the same canonical `@crust/site` as the
+Import config and layout helpers from the same canonical `@lariocpt/crust-site` as the
 engine. Its private `html` brand and `BuildError instanceof` identity do not
 cross module copies. Pin the authoring dependency locally for editor types.
 This runtime selection does not affect the separate browser `Bun.build`
